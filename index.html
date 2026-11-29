@@ -9582,6 +9582,31 @@ async function abrirEquipoReinscripcion(codigo){
   }
 }
 
+/* La credencial del jugador (29 nov 2026). Hoy la credencial del correo es
+   un diseño que dibuja Gmail y WhatsApp no lo puede mandar; por eso el
+   WhatsApp lleva un link a esta ventana. */
+async function abrirCredencial(llave){
+  reiPintar("Tu credencial", "", '<p class="rei-nota">Cargando tu credencial…</p>');
+  try{
+    const c = (await enviarAlSheet({ action: "verCredencial", llave })).credencial;
+    const foto = /^(https:\/\/|data:image\/)/.test(c.foto)
+      ? `<img src="${reiEsc(c.foto)}" alt="Foto de ${reiEsc(c.nombre)}" referrerpolicy="no-referrer"
+              style="width:150px;height:170px;object-fit:cover;border-radius:10px;border:2px solid #111;">` : "";
+    reiPintar("Tu credencial", "Temporada " + c.temporada, `
+      <div style="max-width:300px;margin:0 auto;border:2px solid #000;border-radius:14px;overflow:hidden;background:#fff;color:#111;text-align:center;">
+        <div style="background:#000;color:#fff;padding:12px;border-bottom:4px solid #F37228;">
+          <b style="letter-spacing:.04em;">LA LIGA DE BASQUET</b><br><span style="font-size:10px;letter-spacing:.3em;">GANTE SAN PEDRO</span></div>
+        <div style="padding:18px 14px;">${foto}
+          <div style="font-size:20px;font-weight:900;margin-top:12px;">${reiEsc(c.nombre)}</div>
+          <div style="font-size:15px;font-weight:800;color:#F37228;margin-top:4px;">${reiEsc(c.equipo)}</div>
+          <div style="font-size:13px;margin-top:4px;">${reiEsc(c.categoria)}</div>
+          <div style="font-size:12px;color:#666;margin-top:8px;">Temporada ${reiEsc(c.temporada)}</div>
+        </div></div>`);
+  }catch(err){
+    reiPintar("Tu credencial", "", `<div class="insc-msg err" style="display:block">${reiEsc(err.message)}</div>`);
+  }
+}
+
 function reiElegir(i){
   REI.elegido = REI.jugadores[i];
   REI.foto = "";
@@ -9698,7 +9723,7 @@ async function reiConfirmar(){
    de temporada (encuesta). Al cerrar la ventana
    de la reinscripción vuelve a salir esta pantalla.
    ============================================================ */
-const PROX_LINKS_LIBRES = ["reinscribir", "equipo", "inscripcion", "reglamento", "pagos", "encuesta"];
+const PROX_LINKS_LIBRES = ["reinscribir", "equipo", "credencial", "inscripcion", "reglamento", "pagos", "encuesta"];
 /* Sin cuenta regresiva: Mauricio la quitó el 25 nov 2026; solo la fecha. */
 function mostrarProximamente(){
   if(!CONFIG.proximamente) return;
@@ -9732,6 +9757,11 @@ function aplicarDeepLink(){
   // (el link del equipo que él reparte). Ver REINSCRIPCIÓN.
   if(view === "reinscribir"){
     abrirReinscribir(params.get("llave") || "");
+    return;
+  }
+  // ?view=credencial&llave=… — el botón VER MI CREDENCIAL del WhatsApp.
+  if(view === "credencial"){
+    abrirCredencial(params.get("llave") || "");
     return;
   }
   if(view === "equipo"){
