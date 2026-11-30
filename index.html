@@ -9644,6 +9644,17 @@ async function abrirEquipoReinscripcion(codigo){
       <button class="rei-jug" ${j.confirmado ? "disabled" : ""} onclick="reiElegir(${i})">
         <span>${reiEsc(j.nombre)}</span>${j.confirmado ? '<span class="rei-ok">✓ CONFIRMADO</span>' : "<span>›</span>"}
       </button>`).join("");
+    /* Equipo nuevo que ya tiene gente (30 nov 2026): nadie viene de la
+       temporada pasada (sin id), así que no hay nombre que tocar. Se enseña
+       quién va, para el capitán, y el alta es el botón principal. */
+    if(!r.jugadores.some(j => j.id)){
+      reiPintar(r.equipo, r.categoria + " · Temporada " + r.temporada, `
+        <p class="rei-nota">Estos jugadores ya están inscritos. ¿Falta el tuyo?</p>
+        <a class="insc-btn" style="display:block;text-align:center;text-decoration:none;margin-bottom:14px;"
+           href="?view=inscripcion&tab=jugador&codigo=${encodeURIComponent(REI.codigo)}">DARME DE ALTA</a>
+        <div class="rei-lista">${botones}</div>`);
+      return;
+    }
     reiPintar(r.equipo, r.categoria + " · Temporada " + r.temporada, `
       <p class="rei-nota">Toca tu nombre para quedar en el equipo esta temporada.</p>
       <div class="rei-lista">${botones || '<p class="rei-nota">Todavía no hay jugadores de la temporada pasada.</p>'}</div>
