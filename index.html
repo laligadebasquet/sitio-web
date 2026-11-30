@@ -688,7 +688,12 @@
   #proxPantalla{display:none;position:fixed;inset:0;z-index:2000;background:#000;color:#fff;overflow-y:auto;
     font-family:'Montserrat',Arial,sans-serif;}
   #proxPantalla.open{display:flex;}
-  .prox{margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;padding:40px 20px;box-sizing:border-box;}
+  /* La red del flyer de Enero 2027 (Mauricio, 30 nov 2026): la misma foto y el
+     mismo filtro de posts/temporada_enero_2027. Fija, para que en el celular no
+     se corra con el texto. */
+  #proxPantalla::before{content:"";position:fixed;inset:0;background:url(fondo-red.jpg) center/cover;
+    filter:invert(1) brightness(1.75) contrast(1.15);pointer-events:none;}
+  .prox{position:relative;margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;padding:40px 20px;box-sizing:border-box;}
   .prox-logo{width:min(46vw,220px);aspect-ratio:1;position:relative;margin-bottom:34px;}
   /* Logo en alta (800 px, fondo transparente, de patrocinios/marca, 26 nov
      2026): el icono-512 se veía borroso y traía fondo negro cuadrado. */
@@ -700,10 +705,11 @@
   .prox-sub{font-weight:400;font-size:clamp(10px,2.6vw,12px);letter-spacing:.42em;margin-top:8px;opacity:.85;}
   .prox-linea{width:56px;height:3px;background:#F37228;margin:28px auto;border-radius:2px;}
   .prox-titulo{font-weight:900;font-size:clamp(30px,9vw,56px);line-height:1.02;letter-spacing:-.01em;}
-  .prox-titulo span{color:#F37228;}
+  .prox-titulo span{color:#fff;}
   .prox-fecha{font-weight:600;font-size:clamp(14px,3.8vw,18px);margin-top:16px;opacity:.9;}
-  .prox-btn{margin-top:26px;background:#F37228;color:#000;font-weight:900;font-size:15px;letter-spacing:.03em;
-    text-decoration:none;padding:15px 26px;border-radius:10px;}
+  /* Rosa del flyer de Enero 2027 (Mauricio, 30 nov 2026). */
+  .prox-btn{margin-top:28px;background:#f0338c;color:#fff;font-weight:900;font-size:clamp(17px,4.6vw,22px);letter-spacing:.02em;
+    text-decoration:none;padding:17px 30px;border-radius:12px;}
   .prox-btn[hidden]{display:none;}
   .prox-pie{margin-top:34px;font-size:13px;opacity:.75;line-height:1.7;}
   .prox-pie a{color:#fff;font-weight:700;text-decoration:none;border-bottom:1px solid #F37228;}
@@ -3080,11 +3086,11 @@
     <div class="prox-liga">LA LIGA DE BASQUET</div>
     <div class="prox-sub">GANTE SAN PEDRO</div>
     <div class="prox-linea"></div>
-    <div class="prox-titulo"><b id="proxTitulo" style="font-weight:inherit;">PRÓXIMAMENTE</b><br><span>TEMPORADA ENERO 2027</span></div>
+    <div class="prox-titulo"><b id="proxTitulo" style="font-weight:inherit;">PRÓXIMAMENTE<br></b><span>TEMPORADA ENERO 2027</span></div>
     <div class="prox-fecha">Arrancamos el lunes 18 de enero</div>
     <!-- Solo con CONFIG.inscripcionEnPortada (30 nov 2026): se prende cuando
          Mauricio termine sus pruebas. -->
-    <a class="prox-btn" id="proxInscribe" href="?view=inscripcion" hidden>INSCRIBE A TU EQUIPO</a>
+    <a class="prox-btn" id="proxInscribe" href="?view=inscripcion" hidden>INSCRIPCIONES ABIERTAS</a>
     <div class="prox-pie">Síguenos en <a href="https://www.instagram.com/laligadebasquet/" target="_blank" rel="noopener">@laligadebasquet</a><br>
       ¿Dudas? WhatsApp <a href="https://wa.me/528117817451" target="_blank" rel="noopener">81 1781 7451</a></div>
   </div>
@@ -3183,7 +3189,9 @@
         </div>
         <div class="horarios-cat">
           <div class="horarios-cat-nombre">Categoría B</div>
-          <div class="horarios-cat-dias">Martes, Jueves, Sábado</div>
+          <!-- Domingo solo para la B, desde Enero 2027 (Mauricio, 30 nov 2026): con
+               más equipos inscritos nadie descansa y la temporada acaba antes. -->
+          <div class="horarios-cat-dias">Martes, Jueves, Sábado, Domingo</div>
         </div>
       </div>
       <div class="horarios-horas">
@@ -3192,7 +3200,7 @@
           <div class="horarios-hora-valor">8:15, 9:15, 10:15 pm</div>
         </div>
         <div class="horarios-hora-bloque">
-          <div class="horarios-hora-titulo">Sábado</div>
+          <div class="horarios-hora-titulo">Sábado y domingo</div>
           <div class="horarios-hora-valor">12:10, 1:10, 2:10, 3:10, 4:10 pm</div>
         </div>
       </div>
@@ -7295,7 +7303,7 @@ function construirReglamentoHTML(o){
 <h4 class="reglamento-h2">7. Sistema de competencia</h4>
 <p>Sujeto al número de equipos inscritos.</p>
 <p style="font-weight:700;margin-bottom:4px;">Días y horarios de partido</p>
-<ul class="reglamento-list"><li>Categoría A: lunes, miércoles y sábado.</li><li>Categoría B: martes, jueves y sábado.</li><li>Entre semana: 8:15, 9:15 y 10:15 p.m.</li><li>Sábado: 12:10, 1:10, 2:10, 3:10 y 4:10 p.m.</li></ul>
+<ul class="reglamento-list"><li>Categoría A: lunes, miércoles y sábado.</li><li>Categoría B: martes, jueves, sábado y domingo.</li><li>Entre semana: 8:15, 9:15 y 10:15 p.m.</li><li>Sábado y domingo: 12:10, 1:10, 2:10, 3:10 y 4:10 p.m.</li></ul>
 <p>Los horarios pueden cambiar según el número de equipos inscritos; el rol de cada semana es el que manda.</p>
 <h5 class="reglamento-h3">7.1 Criterios de desempate</h5>
 <ul class="reglamento-list"><li>Primer criterio: el porcentaje de partidos ganados.</li><li>Segundo criterio: la diferencia de puntos.</li><li>Tercer criterio: el resultado del partido entre sí.</li></ul>
@@ -9793,7 +9801,8 @@ function mostrarProximamente(){
   document.getElementById("proxInscribe").hidden = !CONFIG.inscripcionEnPortada;
   // Con el botón a la vista ya no es "próximamente" (Mauricio, 30 nov 2026).
   if(CONFIG.inscripcionEnPortada){
-    document.getElementById("proxTitulo").innerHTML = "INSCRIPCIONES<br>ABIERTAS";
+    // "Inscripciones abiertas" ya lo dice el botón: arriba solo la temporada.
+    document.getElementById("proxTitulo").innerHTML = "";
     document.getElementById("proxPantalla").setAttribute("aria-label", "Inscripciones abiertas Temporada Enero 2027");
   }
   document.getElementById("proxPantalla").classList.add("open");

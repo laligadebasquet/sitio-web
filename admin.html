@@ -4601,6 +4601,8 @@ const HORAS_SABADO = ["12:10", "13:10", "14:10", "15:10", "16:10", "17:10"];
 function horasDelDia(fecha){
   const p = String(fecha).split("-").map(Number);
   const dia = new Date(p[0], p[1] - 1, p[2]).getDay();
+  // Domingo: solo desde Enero 2027, con las mismas horas del sábado (Mauricio, 30 nov 2026).
+  if(dia === 0) return String(fecha) >= "2027-01-01" ? HORAS_SABADO_2027 : [];
   return dia === 6 ? (String(fecha) >= "2027-01-01" ? HORAS_SABADO_2027 : HORAS_SABADO) : (dia >= 1 && dia <= 4 ? (String(fecha) >= "2027-01-01" ? HORAS_NOCHE_2027 : HORAS_NOCHE) : []);
 }
 function horaCorta(h){
@@ -4890,7 +4892,10 @@ function rpHoraBonita(h){
 function rpEsSabado(iso){
   const p = String(iso || "").split("-");
   if(p.length !== 3) return false;
-  return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay() === 6;
+  // El domingo lleva las horas del sábado desde Enero 2027 (Mauricio, 30 nov
+  // 2026); sin esto la ventana de reprogramar ofrecía las de la noche.
+  const dia = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay();
+  return dia === 6 || (dia === 0 && iso >= "2027-01-01");
 }
 
 /* Los espacios donde esa categoría juega, de hoy en adelante.
@@ -11907,6 +11912,7 @@ const FIN_DEFAULT = {
   trofeos: 12000,
   partidosEntreSemana: 3,
   partidosSabado: 5,
+  partidosDomingo: 5,
   inicio: "2026-08-17"
 };
 
@@ -11947,7 +11953,7 @@ function finPartidos(cfg){
   return { total, detalle, equipos: INSCRIPCIONES.length };
 }
 
-/* Calendario: lunes a jueves y sábado, hasta que se acaben los partidos.
+/* Calendario: lunes a jueves, sábado y (desde Enero 2027) domingo, hasta que se acaben los partidos.
    Devuelve los días de partidos con cuántos partidos toca en cada uno. */
 function finCalendario(cfg, totalPartidos){
   const dias = [];
@@ -11960,9 +11966,10 @@ function finCalendario(cfg, totalPartidos){
     guarda++;
     const dow = d.getDay();                    // 0 domingo … 6 sábado
     const esEntreSemana = dow >= 1 && dow <= 4; // lunes a jueves
-    const esSabado = dow === 6;
+    const esDomingo = dow === 0 && d.getFullYear() >= 2027;   // domingos: desde Enero 2027
+    const esSabado = dow === 6 || esDomingo;                  // fin de semana: mismas horas
     if(esEntreSemana || esSabado){
-      const cupo = esSabado ? cfg.partidosSabado : cfg.partidosEntreSemana;
+      const cupo = esDomingo ? cfg.partidosDomingo : esSabado ? cfg.partidosSabado : cfg.partidosEntreSemana;
       if(cupo > 0){
         const partidos = Math.min(cupo, quedan);
         quedan -= partidos;
@@ -12271,6 +12278,7 @@ function renderFinanzas(){
     campo("trofeos", "Trofeos (fijo)", c.trofeos) +
     campo("partidosEntreSemana", "Partidos lun–jue", c.partidosEntreSemana) +
     campo("partidosSabado", "Partidos sábado", c.partidosSabado) +
+    campo("partidosDomingo", "Partidos domingo (desde 2027)", c.partidosDomingo) +
     campo("inicio", "Arranca", c.inicio, "date");
 
   // --- Entra y sale ---
@@ -12316,8 +12324,9 @@ function renderFinanzas(){
     return;
   }
   const ultimo = f.dias[f.dias.length - 1].fecha;
-  const semanas = Math.ceil(f.dias.length / 5);
-  nota.innerHTML = `Lunes a jueves ${c.partidosEntreSemana} partidos (8:15, 9:15 y 10:15 pm) y sábado ${c.partidosSabado}
+  // Por calendario y no "días entre 5": con domingos ya son seis por semana.
+  const semanas = Math.ceil((Math.round((ultimo - f.dias[0].fecha) / 86400000) + 1) / 7);
+  nota.innerHTML = `Lunes a jueves ${c.partidosEntreSemana} partidos (8:15, 9:15 y 10:15 pm), sábado ${c.partidosSabado} y domingo (desde Enero 2027) ${c.partidosDomingo}
     (12:10 a 4:10 pm). Son <strong>${f.p.total} partidos</strong> en <strong>${f.dias.length} días de partidos</strong>
     (unas ${semanas} semanas), y el último cae el
     <strong>${DIAS[ultimo.getDay()]} ${ultimo.getDate()} de ${MESES[ultimo.getMonth()]}</strong>.`;
