@@ -645,6 +645,15 @@
   .rei-jug:disabled{cursor:default;background:var(--gray-bg);color:var(--text-soft);}
   .rei-jug .rei-ok{font-size:12px;font-weight:700;color:#1E8E3E;}
   .rei-link{font-size:13px;word-break:break-all;background:var(--gray-bg);border-radius:8px;padding:10px 12px;margin:8px 0 12px;}
+  /* Fondo negro, sin la página atrás (Mauricio, 30 nov 2026): con el velo
+     azul transparente el capitán veía la temporada pasada (partidos y
+     playoffs viejos) detrás de su reinscripción. Aplica igual al link del
+     equipo y a la credencial, que se abren en esta misma ventana. */
+  #reiModal{background:#000;}
+  /* Y la página de atrás se esconde de verdad: con puro fondo se asomaba una
+     rayita hasta abajo y en el iPhone se veía al jalar la pantalla. */
+  html:has(#reiModal.open), body:has(#reiModal.open){background:#000;overflow:hidden;}
+  body:has(#reiModal.open) > *:not(#reiModal):not(#proxPantalla){visibility:hidden;}
   /* Pantalla "Próximamente" (25 nov 2026): tapa toda la página entre
      temporadas. Ver PROXIMAMENTE en el script. */
   #proxPantalla{display:none;position:fixed;inset:0;z-index:2000;background:#000;color:#fff;overflow-y:auto;
@@ -9533,7 +9542,9 @@ async function enviarReinscribir(llave){
 const reiPesos = n => "$" + Number(n).toLocaleString("es-MX");
 function reiCuotaHTML(c){
   if(!c || !c.pronto) return "";
-  return `<div class="rei-link" style="margin:4px 0 16px;">Tu inscripción: <b>${reiPesos(c.pronto)}</b> si liquidas antes de tu primer partido,
+  /* word-break normal: .rei-link parte los links donde sea y aquí cortaba
+     las palabras a la mitad ("tamb-ién"). */
+  return `<div class="rei-link" style="margin:4px 0 16px;word-break:normal;">Tu inscripción: <b>${reiPesos(c.pronto)}</b> si liquidas antes de tu primer partido,
     o <b>${reiPesos(c.normal)}</b> antes del tercero. Incluye arbitraje y mesa de toda la temporada, también los playoffs.</div>`;
 }
 
