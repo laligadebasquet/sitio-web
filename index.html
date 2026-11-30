@@ -654,6 +654,35 @@
      rayita hasta abajo y en el iPhone se veía al jalar la pantalla. */
   html:has(#reiModal.open), body:has(#reiModal.open){background:#000;overflow:hidden;}
   body:has(#reiModal.open) > *:not(#reiModal):not(#proxPantalla){visibility:hidden;}
+  /* Solo el formulario (Mauricio, 30 nov 2026): entre temporadas, los links
+     de Inscripción y Reglamento abrían la página completa y desde el menú se
+     entraba a la temporada pasada. La clase la pone aplicarProximamente. */
+  .solo-marca{display:none;}
+  html:has(body.solo-form), body.solo-form{background:#000;}
+  body.solo-form header.topbar, body.solo-form #barraCel, body.solo-form #masHoja,
+  body.solo-form #masFondo, body.solo-form #configNote,
+  body.solo-form .instalar-tarjeta{display:none !important;}
+  body.solo-form:not(.solo-inicio){padding-bottom:0;}
+  body.solo-form .solo-marca{display:flex;align-items:center;justify-content:center;gap:14px;
+    padding:34px 20px 6px;color:#fff;font-family:'Montserrat',Arial,sans-serif;}
+  .solo-marca img{width:58px;height:58px;}
+  .solo-marca b{display:block;font-weight:800;font-size:clamp(17px,5vw,24px);letter-spacing:.05em;line-height:1;}
+  .solo-marca span{display:block;font-size:11px;letter-spacing:.36em;margin-top:7px;opacity:.85;}
+  body.solo-form main{max-width:688px;}
+  body.solo-form .section-heading{color:#fff;}
+  body.solo-form .section-heading .line{background:#333;}
+  body.solo-form main > #view-inscripcion > .insc-toggle button{background:#000;color:#fff;border-color:#fff;}
+  body.solo-form main > #view-inscripcion > .insc-toggle button.active{background:var(--orange);border-color:var(--orange);color:#000;}
+  @media(max-width:520px){ body.solo-form main > #view-inscripcion > .insc-toggle{gap:8px;flex-wrap:nowrap;}
+    body.solo-form main > #view-inscripcion > .insc-toggle button{flex:1;padding:10px 6px;font-size:12px;} }
+  body.solo-form .reglamento-volver{color:#fff;}
+  body.solo-form .modal-overlay{background:rgba(0,0,0,.85);}
+  body.solo-form footer{background:#000;color:#999;border:0;}
+  body.solo-form footer a{color:#fff;}
+  /* Quien abrió el reglamento por su link (el capitán que reinscribe) no
+     viene del formulario: "Volver a Inscribir Equipo" lo mandaba a inscribir
+     a su equipo como nuevo. */
+  body.solo-regl .reglamento-volver{display:none;}
   /* Pantalla "Próximamente" (25 nov 2026): tapa toda la página entre
      temporadas. Ver PROXIMAMENTE en el script. */
   #proxPantalla{display:none;position:fixed;inset:0;z-index:2000;background:#000;color:#fff;overflow-y:auto;
@@ -2788,6 +2817,8 @@
   </nav>
 </header>
 
+<!-- Solo se ve con body.solo-form: ahí no hay menú y no lleva a ningún lado. -->
+<div class="solo-marca"><img src="logo-liga-800.png" alt=""><div><b>LA LIGA DE BASQUET</b><span>GANTE SAN PEDRO</span></div></div>
 <div class="config-note" id="configNote" style="display:none;">
   <p>⚠️ No se pudo cargar la hoja conectada — mostrando datos de ejemplo. Revisa las URLs en CONFIG dentro del código.</p>
 </div>
@@ -9579,6 +9610,12 @@ async function abrirEquipoReinscripcion(codigo){
   try{
     const r = (await enviarAlSheet({ action: "rosterReinscripcion", codigo: REI.codigo })).roster;
     REI.jugadores = r.jugadores;
+    /* Equipo nuevo: no hay nadie de la temporada pasada que escoger, así que
+       el mismo link lleva directo al alta. */
+    if(!r.jugadores.length){
+      location.replace("?view=inscripcion&tab=jugador&codigo=" + encodeURIComponent(REI.codigo));
+      return;
+    }
     const botones = r.jugadores.map((j, i) => `
       <button class="rei-jug" ${j.confirmado ? "disabled" : ""} onclick="reiElegir(${i})">
         <span>${reiEsc(j.nombre)}</span>${j.confirmado ? '<span class="rei-ok">✓ CONFIRMADO</span>' : "<span>›</span>"}
@@ -9744,6 +9781,10 @@ function mostrarProximamente(){
 function aplicarProximamente(){
   if(!CONFIG.proximamente) return;
   const view = new URLSearchParams(location.search).get("view");
+  if(view === "inscripcion" || view === "reglamento"){
+    document.body.classList.add("solo-form");
+    if(view === "reglamento") document.body.classList.add("solo-regl");
+  }
   if(PROX_LINKS_LIBRES.indexOf(view) !== -1) return;
   mostrarProximamente();
 }
@@ -9799,11 +9840,12 @@ function aplicarDeepLink(){
   }
   if(view === "inscripcion"){
     const tab = params.get("tab") === "jugador" ? "jugador" : params.get("tab") === "3x3" ? "3x3" : "equipo";
+    // Va ANTES de pintar: sin él no se pinta el formulario.
+    const cod = params.get("codigo");
+    if(tab === "jugador" && cod){ CODIGO_DE_LINK = cod.toUpperCase(); }
     renderInscripcion(tab);
     // &codigo=…: viene del link del equipo (reinscripción) para un jugador
     // nuevo; el código ya va escrito y el equipo se confirma solo.
-    const cod = params.get("codigo");
-    if(tab === "jugador" && cod){ CODIGO_DE_LINK = cod.toUpperCase(); aplicarCodigoDeLink(); }
   }
 }
 
@@ -9818,8 +9860,10 @@ function renderInscripcion(categoriaTab){
   const aviso = CONFIG.appsScriptUrl ? "" :
     `<div class="insc-nota-config">Falta configurar <code>CONFIG.appsScriptUrl</code> en el código de esta página. Puedes ver el formulario, pero todavía no se puede enviar.</div>`;
   el.innerHTML = `
-    <div class="section-heading">Inscripción<span class="line"></span></div>
-    <div class="insc-toggle">
+    <div class="section-heading">${tab === "jugador" && CODIGO_DE_LINK ? "Alta de jugador" : "Inscripción"}<span class="line"></span></div>
+    <!-- Con el link de su equipo el jugador solo ve su alta, no el botón de
+         inscribir equipos. -->
+    <div class="insc-toggle"${tab === "jugador" && CODIGO_DE_LINK ? ' style="display:none"' : ""}>
       <button class="${tab === "equipo" ? "active" : ""}" onclick="renderInscripcion('equipo')">INSCRIBIR EQUIPO</button>
       <button class="${tab === "jugador" ? "active" : ""}" onclick="renderInscripcion('jugador')">ALTA DE JUGADOR</button>
     </div>
@@ -9864,8 +9908,6 @@ function aplicarCodigoDeLink(){
   const caja = document.getElementById("iJgCodigo");
   if(!CODIGO_DE_LINK || !caja) return;
   caja.value = CODIGO_DE_LINK;
-  const campo = document.getElementById("iJgCodigoCampo");
-  if(campo) campo.querySelectorAll("label, input, .ayuda").forEach(el => el.style.display = "none");
   verificarCodigoEquipoUI();
 }
 
@@ -9995,12 +10037,23 @@ function formJugadorHTML(){
       </div>
     </div>`;
   }
+  /* Ya no hay código de equipo (Mauricio, 26 nov 2026): el link dice de qué
+     equipo es cada quien. Sin link no hay alta; antes aquí salía el campo
+     del código y pedía algo que ya nadie recibe. */
+  if(!CODIGO_DE_LINK){
+    return `
+    <div class="insc-form" style="text-align:center;">
+      <p style="font-size:18px;font-weight:900;margin:0 0 10px;">Date de alta con el link de tu equipo</p>
+      <p class="insc-intro" style="margin:0 0 18px;">Cada equipo tiene su propio link. Pídeselo a tu capitán o a quien inscribió
+        al equipo, ábrelo y ahí mismo te das de alta.</p>
+      <p style="margin:0;"><a class="insc-wa" href="https://wa.me/528117817451" target="_blank" rel="noopener">¿No lo tienes? Escríbenos al 81 1781 7451</a></p>
+    </div>`;
+  }
   return `
     <div class="insc-form">
-      <p class="insc-intro">
-        Date de alta en tu equipo. Tu capitán compartió un código para identificar a tu equipo,
-        captúralo y concluye el registro.
-      </p>
+      <div id="iJgBienvenida" class="insc-bienvenidos" style="display:none;margin-bottom:20px;"></div>
+      <input type="hidden" id="iJgCodigo">
+      <div class="ayuda" id="iJgCodigoAyuda"></div>
       <div class="insc-fila">
         <div class="insc-campo">
           <label for="iJgNombre">Nombre <span class="req">*</span></label>
@@ -10067,15 +10120,6 @@ function formJugadorHTML(){
         <input type="tel" id="iJgCelular" maxlength="20" placeholder="81 1234 5678" autocomplete="tel">
         <div class="ayuda">Opcional. Si lo pones, la información de la liga te llegará por WhatsApp. Si no, te seguirá llegando por correo.</div>
       </div>
-      <div class="insc-campo" id="iJgCodigoCampo">
-        <label for="iJgCodigo">Código de tu equipo <span class="req">*</span></label>
-        <input type="text" id="iJgCodigo" class="insc-input-codigo" maxlength="8"
-               placeholder="EJ. 7K3PXA" autocomplete="off"
-               oninput="this.value=this.value.toUpperCase()" onblur="verificarCodigoEquipoUI()">
-        <div class="ayuda" id="iJgCodigoAyuda">Tu capitán/subcapitán lo compartió por el medio que se comunican.</div>
-        <div id="iJgBienvenida" style="display:none;"></div>
-      </div>
-
       <div class="insc-campo">
         <label>Tu foto <span class="req">*</span></label>
         <div class="insc-foto-zona">
@@ -10284,13 +10328,9 @@ async function verificarCodigoEquipoUI(){
   bienvenida.style.display = "none";
   bienvenida.innerHTML = "";
 
-  if(!codigo){
-    ayuda.className = "ayuda";
-    ayuda.textContent = "Tu capitán/subcapitán lo compartió por el medio que se comunican.";
-    return;
-  }
+  if(!codigo) return;
   ayuda.className = "ayuda";
-  ayuda.textContent = "Verificando código...";
+  ayuda.textContent = "Buscando a tu equipo…";
   try{
     const data = await enviarAlSheet({action: "verificarCodigoEquipo", codigo});
     _equipoResuelto = {codigo, equipo: data.equipo, categoria: data.categoria};
@@ -10299,7 +10339,9 @@ async function verificarCodigoEquipoUI(){
     bienvenida.innerHTML = 'BIENVENIDO AL EQUIPO<br><strong>' + data.equipo.toUpperCase() + '</strong>';
   }catch(err){
     ayuda.className = "ayuda ayuda-err";
-    ayuda.textContent = "Código no válido. Verifica con tu capitán.";
+    /* Si lo que falló fue la conexión no se le echa la culpa al link. */
+    ayuda.textContent = /v[aá]lid/i.test(err.message) ? "Ese link no es válido. Pídele a tu capitán el link del equipo."
+      : "No pudimos revisar tu equipo. Revisa tu internet y vuelve a abrir el link.";
   }
 }
 
@@ -10310,22 +10352,23 @@ function mostrarMsgInsc(id, clase, texto){
 }
 
 /* Mensaje de éxito al inscribir un equipo: BIENVENIDOS arriba, luego el
-   código en grande (con botón de copiar) para que el capitán lo guarde y
-   se lo pase a sus jugadores. Sin este código nadie se puede dar de alta
-   en el equipo (y así ningún jugador ve cuántos equipos hay inscritos:
-   solo confirma el suyo). Si el equipo tiene menores de edad, además se
+   LINK del equipo (copiar o mandar por WhatsApp) para que quien lo inscribió
+   lo reparta. Ya no se enseña ningún código: el link dice de qué equipo es
+   cada jugador (Mauricio, 30 nov 2026: seguía saliendo el código). Si el equipo tiene menores de edad, además se
    muestra el aviso con el procedimiento para darlos de alta. */
 function mostrarCodigoEquipoInsc(nombreEquipo, codigo, tieneMenores){
   const m = document.getElementById("iEqMsg");
   m.className = "insc-msg ok";
+  const link = location.origin + location.pathname + "?view=equipo&codigo=" + codigo;
+  const textoLink = "Ya inscribí a " + String(nombreEquipo).toUpperCase() + " en La Liga de Basquet. Entra a este link y date de alta para quedar en el equipo: " + link;
   const cajaCodigo = codigo ? `
     <div class="insc-codigo-box">
-      <span class="insc-codigo-label">Código para tus jugadores</span>
-      <span class="insc-codigo-valor" id="iEqCodigoValor">${codigo}</span>
-      <button type="button" class="insc-codigo-copiar" onclick="copiarCodigoEquipo('${codigo}', this)">📋 Copiar código</button>
-      <span class="insc-codigo-nota">Compártelo con tu equipo (WhatsApp, grupo, etc.). Lo van a pedir en
-        "Alta de Jugador" — sin él no se pueden dar de alta. Guárdalo, no se puede volver a mostrar aquí;
-        si lo pierden, pídeselo al organizador.</span>
+      <span class="insc-codigo-label">El link de tu equipo</span>
+      <span id="iEqLink" style="font-size:13px;word-break:break-all;margin:6px 0 10px;">${reiEsc(link)}</span>
+      <button type="button" class="insc-codigo-copiar" onclick="copiarCodigoEquipo('${reiEsc(link)}', this)">📋 Copiar link</button>
+      <a class="insc-btn" style="display:block;text-align:center;text-decoration:none;margin:10px 0;" href="https://wa.me/?text=${encodeURIComponent(textoLink)}" target="_blank" rel="noopener">MANDAR POR WHATSAPP</a>
+      <span class="insc-codigo-nota">Mándaselo a tu equipo. Cada jugador lo abre y se da de alta; tú también.
+        Guárdalo: si lo pierden, pídeselo al organizador.</span>
     </div>` : "";
   const avisoMenores = tieneMenores === "si" ? `
     <div class="insc-aviso-menores">
@@ -10339,7 +10382,7 @@ function mostrarCodigoEquipoInsc(nombreEquipo, codigo, tieneMenores){
     avisoMenores;
 }
 
-/* Copia el código de equipo al portapapeles con un click. */
+/* Copia el link del equipo al portapapeles con un click. */
 function copiarCodigoEquipo(codigo, btn){
   const marcarCopiado = ()=>{
     if(!btn) return;
@@ -10598,11 +10641,11 @@ async function enviarAltaJugador(){
   const celTxt = document.getElementById("iJgCelular").value.trim();
   const celular = celular10(celTxt);
   if(celTxt && !celular) return mostrarMsgInsc("iJgMsg","err","Ese celular no tiene 10 dígitos. Revísalo o déjalo vacío.");
-  if(!codigo) return mostrarMsgInsc("iJgMsg","err","Escribe el código de tu equipo.");
+  if(!codigo) return mostrarMsgInsc("iJgMsg","err","Abre esta página con el link de tu equipo.");
   if(!_equipoResuelto || _equipoResuelto.codigo !== codigo){
     await verificarCodigoEquipoUI();
     if(!_equipoResuelto || _equipoResuelto.codigo !== codigo){
-      return mostrarMsgInsc("iJgMsg","err","Ese código no es válido. Verifica con tu capitán.");
+      return mostrarMsgInsc("iJgMsg","err",document.getElementById("iJgCodigoAyuda").textContent);
     }
   }
   if(!_fotoJugador) return mostrarMsgInsc("iJgMsg","err","Falta tu foto: toma una selfie o sube una.");
@@ -10658,11 +10701,8 @@ async function enviarAltaJugador(){
     document.getElementById("iJgFechaNac").value = "";
     document.getElementById("iJgCorreo").value = "";
     document.getElementById("iJgCelular").value = "";
-    document.getElementById("iJgCodigo").value = "";
-    document.getElementById("iJgCodigoAyuda").className = "ayuda";
-    document.getElementById("iJgCodigoAyuda").textContent = "Tu capitán/subcapitán lo compartió por el medio que se comunican.";
-    document.getElementById("iJgBienvenida").style.display = "none";
-    _equipoResuelto = null;
+    /* El equipo se queda puesto: viene del link y en el mismo celular se
+       puede dar de alta otro (el papá con dos hijos). */
     document.getElementById("iJgAviso").checked = false;
     quitarFotoJugador();
     document.getElementById("iJgTutorNombre").value = "";
