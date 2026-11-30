@@ -702,6 +702,9 @@
   .prox-titulo{font-weight:900;font-size:clamp(30px,9vw,56px);line-height:1.02;letter-spacing:-.01em;}
   .prox-titulo span{color:#F37228;}
   .prox-fecha{font-weight:600;font-size:clamp(14px,3.8vw,18px);margin-top:16px;opacity:.9;}
+  .prox-btn{margin-top:26px;background:#F37228;color:#000;font-weight:900;font-size:15px;letter-spacing:.03em;
+    text-decoration:none;padding:15px 26px;border-radius:10px;}
+  .prox-btn[hidden]{display:none;}
   .prox-pie{margin-top:34px;font-size:13px;opacity:.75;line-height:1.7;}
   .prox-pie a{color:#fff;font-weight:700;text-decoration:none;border-bottom:1px solid #F37228;}
   .rei-link-fila{display:flex;align-items:center;gap:10px;}
@@ -3077,8 +3080,11 @@
     <div class="prox-liga">LA LIGA DE BASQUET</div>
     <div class="prox-sub">GANTE SAN PEDRO</div>
     <div class="prox-linea"></div>
-    <div class="prox-titulo">PRÓXIMAMENTE<br><span>TEMPORADA ENERO 2027</span></div>
+    <div class="prox-titulo"><b id="proxTitulo" style="font-weight:inherit;">PRÓXIMAMENTE</b><br><span>TEMPORADA ENERO 2027</span></div>
     <div class="prox-fecha">Arrancamos el lunes 18 de enero</div>
+    <!-- Solo con CONFIG.inscripcionEnPortada (30 nov 2026): se prende cuando
+         Mauricio termine sus pruebas. -->
+    <a class="prox-btn" id="proxInscribe" href="?view=inscripcion" hidden>INSCRIBE A TU EQUIPO</a>
     <div class="prox-pie">Síguenos en <a href="https://www.instagram.com/laligadebasquet/" target="_blank" rel="noopener">@laligadebasquet</a><br>
       ¿Dudas? WhatsApp <a href="https://wa.me/528117817451" target="_blank" rel="noopener">81 1781 7451</a></div>
   </div>
@@ -3187,7 +3193,7 @@
         </div>
         <div class="horarios-hora-bloque">
           <div class="horarios-hora-titulo">Sábado</div>
-          <div class="horarios-hora-valor">12:10, 1:10, 2:10, 3:10, 4:10, 5:10 pm</div>
+          <div class="horarios-hora-valor">12:10, 1:10, 2:10, 3:10, 4:10 pm</div>
         </div>
       </div>
     </div>
@@ -3302,6 +3308,8 @@ const CONFIG = {
   /* Pantalla "Próximamente" encima de todo (Mauricio, 25 nov 2026). Se
      quita cuando él diga: poner false y subir. */
   proximamente: true,
+  /* Botón INSCRIBE A TU EQUIPO en Próximamente (30 nov 2026). */
+  inscripcionEnPortada: false,
   // URL del Web App de Apps Script (la misma que usa el Admin).
   // Es lo que permite que los formularios de inscripción escriban al Google Sheet.
   appsScriptUrl: "https://script.google.com/macros/s/AKfycbyli-ZsXTYA6felhpvlBX7CFOrPaW-_DieSupKALbAulsdAMM4ajBU_jea_okdZcQNL/exec",
@@ -7287,7 +7295,7 @@ function construirReglamentoHTML(o){
 <h4 class="reglamento-h2">7. Sistema de competencia</h4>
 <p>Sujeto al número de equipos inscritos.</p>
 <p style="font-weight:700;margin-bottom:4px;">Días y horarios de partido</p>
-<ul class="reglamento-list"><li>Categoría A: lunes, miércoles y sábado.</li><li>Categoría B: martes, jueves y sábado.</li><li>Entre semana: 8:15, 9:15 y 10:15 p.m.</li><li>Sábado: 12:10, 1:10, 2:10, 3:10, 4:10 y 5:10 p.m.</li></ul>
+<ul class="reglamento-list"><li>Categoría A: lunes, miércoles y sábado.</li><li>Categoría B: martes, jueves y sábado.</li><li>Entre semana: 8:15, 9:15 y 10:15 p.m.</li><li>Sábado: 12:10, 1:10, 2:10, 3:10 y 4:10 p.m.</li></ul>
 <p>Los horarios pueden cambiar según el número de equipos inscritos; el rol de cada semana es el que manda.</p>
 <h5 class="reglamento-h3">7.1 Criterios de desempate</h5>
 <ul class="reglamento-list"><li>Primer criterio: el porcentaje de partidos ganados.</li><li>Segundo criterio: la diferencia de puntos.</li><li>Tercer criterio: el resultado del partido entre sí.</li></ul>
@@ -9671,11 +9679,17 @@ function reiElegir(i){
     <div class="insc-campo">
       <label for="reiCorreo">Tu correo <span class="req">*</span></label>
       <input type="email" id="reiCorreo" maxlength="80" placeholder="correo@ejemplo.com" autocomplete="email">
-      <div class="ayuda">El correo que teníamos es el de tu capitán. Escribe el tuyo para que te llegue tu credencial.</div></div>` : ""}
+      <div class="ayuda">El correo que teníamos es el de tu capitán. Escribe el tuyo para que te llegue tu credencial.</div></div>` : `
+    <!-- Los demás, solo si cambiaron de correo (30 nov 2026). El que tenemos
+         no se enseña: el link lo abre todo el equipo. -->
+    <div class="insc-campo">
+      <label for="reiCorreo">Tu correo <span style="font-weight:400;">(opcional: solo si quieres cambiarlo)</span></label>
+      <input type="email" id="reiCorreo" maxlength="80" placeholder="correo@ejemplo.com" autocomplete="off">
+      <div class="ayuda">Si lo dejas vacío, se queda el que ya tenemos.</div></div>`}
     <div class="insc-campo">
       <label for="reiCel">Tu celular (WhatsApp)</label>
       <input type="tel" id="reiCel" maxlength="20" placeholder="81 1234 5678" autocomplete="tel">
-      <div class="ayuda">Opcional. Si lo pones, la información de la liga te llegará por WhatsApp. Si no, te seguirá llegando por correo.</div></div>
+      <div class="ayuda">Opcional. Si lo pones, cuando empiece la temporada la información te llegará por WhatsApp. Mientras, y si no lo pones, por correo.</div></div>
     <div id="reiCarta"></div>
     <button class="insc-btn" id="reiBtn" onclick="reiConfirmar()">SÍ, CONFIRMAR</button>
     <button class="insc-btn" style="background:transparent;color:var(--text-soft);margin-top:8px;" onclick="abrirEquipoReinscripcion(REI.codigo)">No soy yo</button>
@@ -9712,8 +9726,9 @@ async function reiConfirmar(){
   const carta = document.getElementById("reiCartaOk");
   const cajaCorreo = document.getElementById("reiCorreo");
   let correo = cajaCorreo ? cajaCorreo.value.trim() : "";
-  if(cajaCorreo){
-    if(!correo) return reiMsg("err", "Escribe tu correo.");
+  // Solo es obligatorio para quien trae el correo de su capitán.
+  if(!correo && REI.elegido.pideCorreo) return reiMsg("err", "Escribe tu correo.");
+  if(correo){
     if(!correoTieneFormatoValido(correo)) return reiMsg("err", "Ese correo no parece válido. Revísalo bien.");
     // Igual que en el alta: "gmial.com" → ¿gmail.com?
     const sug = sugerenciaDeCorreo(correo);
@@ -9775,6 +9790,12 @@ const PROX_LINKS_LIBRES = ["reinscribir", "equipo", "credencial", "inscripcion",
 /* Sin cuenta regresiva: Mauricio la quitó el 25 nov 2026; solo la fecha. */
 function mostrarProximamente(){
   if(!CONFIG.proximamente) return;
+  document.getElementById("proxInscribe").hidden = !CONFIG.inscripcionEnPortada;
+  // Con el botón a la vista ya no es "próximamente" (Mauricio, 30 nov 2026).
+  if(CONFIG.inscripcionEnPortada){
+    document.getElementById("proxTitulo").innerHTML = "INSCRIPCIONES<br>ABIERTAS";
+    document.getElementById("proxPantalla").setAttribute("aria-label", "Inscripciones abiertas Temporada Enero 2027");
+  }
   document.getElementById("proxPantalla").classList.add("open");
   document.body.style.overflow = "hidden";
 }
@@ -10118,7 +10139,7 @@ function formJugadorHTML(){
       <div class="insc-campo">
         <label for="iJgCelular">Celular (WhatsApp)</label>
         <input type="tel" id="iJgCelular" maxlength="20" placeholder="81 1234 5678" autocomplete="tel">
-        <div class="ayuda">Opcional. Si lo pones, la información de la liga te llegará por WhatsApp. Si no, te seguirá llegando por correo.</div>
+        <div class="ayuda">Opcional. Si lo pones, cuando empiece la temporada la información te llegará por WhatsApp. Mientras, y si no lo pones, por correo.</div>
       </div>
       <div class="insc-campo">
         <label>Tu foto <span class="req">*</span></label>
