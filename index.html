@@ -9543,8 +9543,13 @@ async function abrirReinscribir(llave){
       <div class="insc-campo"><label for="${id}">${etiqueta} <span class="req">*</span></label>
         <input type="${tipo || "text"}" id="${id}" maxlength="80" value="${reiEsc(valor)}" autocomplete="off"></div>`;
     reiPintar(r.equipo, r.categoria + " · Temporada " + r.temporadaNueva, `
-      <p class="rei-nota">Tu lugar está apartado. Revisa que los datos estén bien, acepta el reglamento y listo.</p>
+      <p class="rei-nota">Revisa que los datos estén bien, acepta el reglamento y listo.</p>
       ${reiCuotaHTML(r.cuotas)}
+      <!-- Cambio de nombre (30 nov 2026): opcional; el equipo conserva su
+           descuento y sus jugadores porque va por su código. -->
+      <div class="insc-campo"><label for="reiNombreNuevo">¿Cambian de nombre? <span style="font-weight:400;">(opcional)</span></label>
+        <input type="text" id="reiNombreNuevo" maxlength="40" placeholder="Escribe el nombre nuevo" autocomplete="off">
+        <div class="ayuda">Si lo dejas vacío, siguen siendo ${reiEsc(r.equipo)}. Si lo cambian, conservan su descuento y sus jugadores.</div></div>
       ${campo("reiCap", "Capitán", r.capitan)}
       ${campo("reiCapTel", "Teléfono del capitán", r.telCapitan, "tel")}
       ${campo("reiSubCap", "Sub-capitán", r.subCapitan)}
@@ -9565,15 +9570,18 @@ async function abrirReinscribir(llave){
 
 async function enviarReinscribir(llave){
   const v = id => document.getElementById(id).value.trim();
+  const nuevo = v("reiNombreNuevo").replace(/\s+/g, " ");
   if(!v("reiCap") || !v("reiSubCap")) return reiMsg("err", "Falta el nombre del capitán o del sub-capitán.");
   if(!v("reiCapTel") || !v("reiSubTel")) return reiMsg("err", "Faltan los teléfonos.");
   if(!correoTieneFormatoValido(v("reiCorreo"))) return reiMsg("err", "Ese correo no parece válido. Revísalo bien.");
   if(!document.getElementById("reiReglamento").checked) return reiMsg("err", "Falta aceptar el reglamento.");
+  // Se pregunta antes de mandar: después ya solo lo cambia la liga.
+  if(nuevo && !confirm("Su equipo se va a llamar " + nuevo.toUpperCase() + " en la " + CONFIG.nombreTorneo + ".\n\n¿Está bien escrito?")) return;
   const btn = document.getElementById("reiBtn");
   btn.disabled = true;
   reiMsg("info", "Reinscribiendo…");
   try{
-    const r = (await enviarAlSheet({ action: "reinscribirEquipo", llave,
+    const r = (await enviarAlSheet({ action: "reinscribirEquipo", llave, nombreNuevo: nuevo,
       capitan: v("reiCap"), telCapitan: v("reiCapTel"), subCapitan: v("reiSubCap"), telSubCapitan: v("reiSubTel"),
       correo: v("reiCorreo"), menoresEdad: v("reiMenores"), reglamentoAceptado: true })).reinscripcion;
     reiListo(r.equipo, r.codigo, r.cuotas);
