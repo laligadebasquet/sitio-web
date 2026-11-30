@@ -1853,7 +1853,7 @@
         <button class="oliver-btn" onclick="oliverGenerar()">OLIVER</button>
         <div class="oliver-intro">
           <h2 style="margin:0 0 4px 0;">Generar el rol</h2>
-          <div class="oliver-sub">Arma el rol con tus reglas: fuerza A lunes y miércoles, fuerza B martes y jueves, femenil siempre en el primer horario, y el 10:10 pm para quien pide favores.</div>
+          <div class="oliver-sub">Arma el rol con tus reglas: fuerza A lunes y miércoles, fuerza B martes y jueves, femenil siempre en el primer horario, y el 10:15 pm para quien pide favores.</div>
         </div>
       </div>
 
@@ -4587,11 +4587,15 @@ function semanaReal(m, num){
 /* Los horarios de siempre. Sirven para decir qué espacios quedan libres en
    un día; el formulario deja poner cualquier otra hora. */
 const HORAS_NOCHE = ["20:10", "21:10", "22:10"];
+/* Desde Enero 2027 entre semana es a las :15 (Mauricio, 27 nov 2026). Las
+   fechas de 2026 conservan sus :10: si no, los días ya jugados saldrían
+   como libres. */
+const HORAS_NOCHE_2027 = ["20:15", "21:15", "22:15"];
 const HORAS_SABADO = ["12:10", "13:10", "14:10", "15:10", "16:10", "17:10"];
 function horasDelDia(fecha){
   const p = String(fecha).split("-").map(Number);
   const dia = new Date(p[0], p[1] - 1, p[2]).getDay();
-  return dia === 6 ? HORAS_SABADO : (dia >= 1 && dia <= 4 ? HORAS_NOCHE : []);
+  return dia === 6 ? HORAS_SABADO : (dia >= 1 && dia <= 4 ? (String(fecha) >= "2027-01-01" ? HORAS_NOCHE_2027 : HORAS_NOCHE) : []);
 }
 function horaCorta(h){
   const [H, M] = String(h).split(":").map(Number);
@@ -4831,6 +4835,8 @@ async function borrarPartido(p){
    ============================================================ */
 
 const RP_HORAS_SEMANA = ["20:10", "21:10", "22:10"];
+/* Enero 2027 en adelante: ver HORAS_NOCHE_2027. */
+const RP_HORAS_SEMANA_2027 = ["20:15", "21:15", "22:15"];
 /* Los sábados se juega a las :10 (12:10 a 4:10, y 5:10 si hace falta).
    Antes decía 12:00, 13:00…: ninguno coincidía con un partido real, así
    que la ventana de reprogramar enseñaba los sábados como libres aunque
@@ -4899,7 +4905,7 @@ function rpEspacios(categoria){
 
   const espacios = [];
   Object.keys(porDia).sort().forEach(fecha=>{
-    const horas = rpEsSabado(fecha) ? RP_HORAS_SABADO : RP_HORAS_SEMANA;
+    const horas = rpEsSabado(fecha) ? RP_HORAS_SABADO : (fecha >= "2027-01-01" ? RP_HORAS_SEMANA_2027 : RP_HORAS_SEMANA);
     horas.forEach(hora=>{
       /* Se marca lo que ya está tomado. No se esconde: quien manda a veces
          quiere encimar a propósito, y esconderlo le quitaría la decisión. */
@@ -11883,8 +11889,8 @@ const FIN_CONFIG_KEY = "finanzas_v1";
 
 /* Valores de arranque. Todos editables desde la pestaña General; lo que se
    cambie se recuerda en este navegador. Los partidos por día vienen de los
-   horarios reales: entre semana 8:10, 9:10 y 10:10 pm (3), y el sábado de
-   12 a 5 pm (5). */
+   horarios reales: entre semana 8:15, 9:15 y 10:15 pm (3), y el sábado de
+   12:10 a 5:10 pm. */
 const FIN_DEFAULT = {
   partidosPorEquipo: 8,
   costoArbitraje: 600,
@@ -12304,14 +12310,14 @@ function renderFinanzas(){
   }
   const ultimo = f.dias[f.dias.length - 1].fecha;
   const semanas = Math.ceil(f.dias.length / 5);
-  nota.innerHTML = `Lunes a jueves ${c.partidosEntreSemana} partidos (8:10, 9:10 y 10:10 pm) y sábado ${c.partidosSabado}
-    (12:00 a 5:00 pm). Son <strong>${f.p.total} partidos</strong> en <strong>${f.dias.length} días de partidos</strong>
+  nota.innerHTML = `Lunes a jueves ${c.partidosEntreSemana} partidos (8:15, 9:15 y 10:15 pm) y sábado ${c.partidosSabado}
+    (12:10 a 5:10 pm). Son <strong>${f.p.total} partidos</strong> en <strong>${f.dias.length} días de partidos</strong>
     (unas ${semanas} semanas), y el último cae el
     <strong>${DIAS[ultimo.getDay()]} ${ultimo.getDate()} de ${MESES[ultimo.getMonth()]}</strong>.`;
 
   let html = `<tr><th>#</th><th>Día</th><th>Fecha</th><th>Partidos</th><th>Horarios</th></tr>`;
-  const horasSemana = ["8:10 pm","9:10 pm","10:10 pm"];
-  const horasSabado = ["12:00","1:00","2:00","3:00","4:00"];
+  const horasSemana = ["8:15 pm","9:15 pm","10:15 pm"];
+  const horasSabado = ["12:10","1:10","2:10","3:10","4:10","5:10"];
   f.dias.forEach((d, i)=>{
     const horas = (d.sabado ? horasSabado : horasSemana).slice(0, d.partidos).join(" · ");
     html += `<tr>
