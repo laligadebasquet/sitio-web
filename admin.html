@@ -1769,6 +1769,16 @@
 </style>
 </head>
 <body>
+<script>
+/* Diseño nuevo (30 nov 2026): solo con ?nuevo=1 mientras Mauricio lo prueba.
+   Ver admin_nuevo.js. El número de v= se sube en cada cambio: GitHub Pages
+   guarda los archivos 10 minutos en el navegador. */
+const ADMIN_NUEVO = new URLSearchParams(location.search).get("nuevo") === "1";
+if(ADMIN_NUEVO){
+  document.body.classList.add("nuevo");
+  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=1">');
+}
+</script>
 
 <div class="lock-overlay" id="lockOverlay">
   <div class="lock-box">
@@ -14551,5 +14561,6 @@ async function pdfCompartir(i){
   }
 }
 </script>
+<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=1"><\/script>');</script>
 </body>
 </html>
