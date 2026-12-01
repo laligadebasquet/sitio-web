@@ -8122,7 +8122,9 @@ function cerrarHorarios(){
    paga DESPUÉS del primer partido. */
 const PAGOS_2027 = {
   cuota: "Desde $9,000 MXN",
-  nota: "Si liquidas antes del primer partido. Incluye arbitraje y mesa de toda la temporada, también los playoffs.",
+  // Mauricio, 30 nov 2026: la mesa no se menciona, y el "antes del primer
+  // partido" ya lo dicen las formas de pago de abajo.
+  nota: "Incluye arbitrajes de temporada regular y playoffs.",
   formas: [
     { cuando: "Liquidando antes del <b>primer</b> partido", monto: "$9,000" },
     { cuando: "Liquidando <b>después del primer</b> y antes del <b>tercer</b> partido", monto: "$9,500" }
