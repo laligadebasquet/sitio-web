@@ -3347,7 +3347,9 @@ const CA_COLORES = { "Celeste": "#4FC3F7", "Amarillo": "#FFD600", "Naranja": "#F
 const CA = { equipo: "", color: "", cantidad: 0, forma: "", guardando: false, msg: null, pendientes: [], caja: null, cargado: false };
 const EF = { casacas: [], cortes: [], retiros: [], caja: 0, cargado: false };
 
-function caCobro(n){ return n <= 3 ? 50 : 100; }
+// 30 nov 2026: igual que el reglamento (1 o 2, $50; 3 o más, $100). Antes 3
+// casacas se cobraban a $50 y no cuadraba. Gemela de cobroCasacas_ en el .gs.
+function caCobro(n){ return n <= 2 ? 50 : 100; }
 function caCarmen(n){ return n > 0 ? Math.ceil(n / 10) * 50 : 0; }
 
 /* Los equipos que jugaron hoy. Al día siguiente siguen saliendo hasta las
@@ -3404,7 +3406,7 @@ function renderCasacas(){
       [1,2,3,4,5,6,7,8,9,10,11,12].map(n => `<button type="button" class="ca-num${CA.cantidad === n ? " active" : ""}" onclick="caElegir('cantidad', ${n})">${n}</button>`).join("") + '</div>';
     if(CA.cantidad) html += CA.forma === "No aplica"
       ? `<div class="ca-cobro">No se cobran <span>(cuentan para Doña Carmen)</span></div>`
-      : `<div class="ca-cobro">Se cobran <b>${pesos(caCobro(CA.cantidad))}</b> <span>(3 o menos: $50 · 4 o más: $100)</span></div>`;
+      : `<div class="ca-cobro">Se cobran <b>${pesos(caCobro(CA.cantidad))}</b> <span>(2 o menos: $50 · 3 o más: $100)</span></div>`;
     // "No aplica" (15 oct 2026): se usaron pero no se cobran; Doña Carmen sí las lava.
     const etiquetaForma = { "Efectivo": "💵 Efectivo", "Transferencia": "🏦 Transferencia", "No aplica": "🚫 No aplica" };
     html += '<label>¿Cómo pagaron?</label><div class="ca-formas">' + ["Efectivo", "Transferencia", "No aplica"].map(f =>
