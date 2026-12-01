@@ -9707,12 +9707,12 @@ function reiElegir(i){
         <input type="file" accept="image/*" onchange="reiFotoElegida(this)"></div>
     </div>
     ${REI.elegido.pideCorreo ? `
-    <!-- Solo a quien trae el correo de su capitán (25 nov 2026): aquí, en
+    <!-- Solo a quien trae un correo que se repite y no es suyo (25 nov 2026): aquí, en
          la misma pantalla, para que no sea un paso más. -->
     <div class="insc-campo">
       <label for="reiCorreo">Tu correo <span class="req">*</span></label>
       <input type="email" id="reiCorreo" maxlength="80" placeholder="correo@ejemplo.com" autocomplete="email">
-      <div class="ayuda">El correo que teníamos es el de tu capitán. Escribe el tuyo para que te llegue tu credencial.</div></div>` : `
+      <div class="ayuda">El correo que teníamos lo usa otra persona de la liga. Escribe el tuyo para que te llegue tu credencial.</div></div>` : `
     <!-- Los demás, solo si cambiaron de correo (30 nov 2026). El que tenemos
          no se enseña: el link lo abre todo el equipo. -->
     <div class="insc-campo">
