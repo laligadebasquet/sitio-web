@@ -12015,19 +12015,25 @@ const FIN_DEFAULT = {
   partidosEntreSemana: 3,
   partidosSabado: 5,
   partidosDomingo: 5,
-  inicio: "2026-08-17"
+  inicio: "2027-01-18"
 };
+/* Cada temporada tiene sus números (Mauricio, 30 nov 2026: "son 2 temporadas
+   diferentes"). Lo que ya estaba guardado sin temporada es de Agosto 2026. */
+const FIN_INICIO = { "Agosto 2026": "2026-08-17", "Enero 2027": "2027-01-18" };
+function finTemporada(){ return TEMPORADA_VISTA || (TEMPORADAS && TEMPORADAS.actual) || "Enero 2027"; }
+function finClave(){ const t = finTemporada(); return t === "Agosto 2026" ? FIN_CONFIG_KEY : FIN_CONFIG_KEY + "_" + t; }
 
 function finLeerConfig(){
+  const base = Object.assign({}, FIN_DEFAULT, { inicio: FIN_INICIO[finTemporada()] || FIN_DEFAULT.inicio });
   try{
-    const g = JSON.parse(localStorage.getItem(FIN_CONFIG_KEY) || "{}");
-    return Object.assign({}, FIN_DEFAULT, g);
-  }catch(e){ return Object.assign({}, FIN_DEFAULT); }
+    return Object.assign(base, JSON.parse(localStorage.getItem(finClave()) || "{}"));
+  }catch(e){ return base; }
 }
 function finGuardarConfig(c){
-  try{ localStorage.setItem(FIN_CONFIG_KEY, JSON.stringify(c)); }catch(e){}
+  try{ localStorage.setItem(finClave(), JSON.stringify(c)); }catch(e){}
 }
 function finCambiar(campo, valor){
+  if(TEMPORADA_VISTA){ renderFinanzas(); return; }   // lo pasado es solo consulta
   const c = finLeerConfig();
   c[campo] = (campo === "inicio") ? String(valor) : Math.max(0, Number(valor) || 0);
   finGuardarConfig(c);
