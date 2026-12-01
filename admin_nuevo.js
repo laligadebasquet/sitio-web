@@ -6,8 +6,7 @@
    Admin: es una capa encima del de siempre. Las pestañas viejas siguen
    existiendo (escondidas) y este menú las aprieta con irA(), así los
    permisos del staff y los de temporada siguen siendo los mismos y no se
-   duplica ninguna regla. Se carga solo con ?nuevo=1; sin eso, admin.html es
-   el de siempre. La hoja digital no se toca.
+   duplica ninguna regla. Con ?nuevo=0 sale el Admin de antes. La hoja digital no se toca.
    ============================================================ */
 (function(){
 "use strict";

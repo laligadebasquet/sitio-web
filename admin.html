@@ -1770,13 +1770,14 @@
 </head>
 <body>
 <script>
-/* Diseño nuevo (30 nov 2026): solo con ?nuevo=1 mientras Mauricio lo prueba.
-   Ver admin_nuevo.js. El número de v= se sube en cada cambio: GitHub Pages
+/* Diseño nuevo (30 nov 2026): es EL Admin y EL portal del staff (Mauricio: "tiene
+   que estar ya ahí"). Con ?nuevo=0 sale el de antes, por si algo falla en
+   pleno partido. Ver admin_nuevo.js. El número de v= se sube en cada cambio: GitHub Pages
    guarda los archivos 10 minutos en el navegador. */
-const ADMIN_NUEVO = new URLSearchParams(location.search).get("nuevo") === "1";
+const ADMIN_NUEVO = new URLSearchParams(location.search).get("nuevo") !== "0";
 if(ADMIN_NUEVO){
   document.body.classList.add("nuevo");
-  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=1">');
+  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=2">');
 }
 </script>
 
@@ -14561,6 +14562,6 @@ async function pdfCompartir(i){
   }
 }
 </script>
-<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=1"><\/script>');</script>
+<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=2"><\/script>');</script>
 </body>
 </html>

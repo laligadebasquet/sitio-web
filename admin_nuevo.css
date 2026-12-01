@@ -248,6 +248,9 @@ body.nuevo .lock-box button{background:#111;color:#fff;border-radius:30px;border
 #nv{font-family:'Inter','Helvetica Neue',Arial,sans-serif;color:#111;background:#fff;position:sticky;top:0;z-index:90}
 #nv button,#nvAb button,.nvP button{text-transform:none;letter-spacing:0;font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
 body.hd-pc #nv,body.hd-pc #nvAb{display:none}
+/* En la hoja digital el menú no se queda pegado: sus barras van hasta arriba. */
+body.vista-hoja #nv{position:static}
+body.vista-hoja .nvT,body.vista-hoja .nvC{display:none}
 #nv :focus-visible,#nvAb :focus-visible,.nvP :focus-visible{outline:2px solid var(--n-naranja);outline-offset:2px}
 .nvT{display:flex;align-items:center;gap:16px;padding:10px 40px}
 .nvM{display:flex;align-items:center;gap:12px;font-family:'Montserrat',sans-serif;font-weight:900;font-size:19px;text-transform:uppercase;white-space:nowrap;line-height:1.15}
@@ -302,5 +305,5 @@ body.nv-pasada .nvPas{display:block}
  #nvAb{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--n-linea);z-index:90;padding-bottom:env(safe-area-inset-bottom);font-family:'Inter',Arial,sans-serif}
  #nvAb button{padding:9px 0 8px;font-size:11px;font-weight:600;color:var(--n-acero);border-top:3px solid transparent !important;position:relative}
  #nvAb button.on{color:#111;border-top-color:var(--n-naranja) !important}#nvAb svg{display:block;margin:0 auto 2px}#nvAb .nvN{position:absolute;top:2px;right:calc(50% - 22px);font-size:10px;padding:0 5px}
- body.vista-hoja #nvAb{display:none}
+ body.vista-hoja #nvAb{display:none}body.vista-hoja .nvS{display:flex;overflow-x:auto;padding:0 8px}
 }
