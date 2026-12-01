@@ -765,9 +765,15 @@
   .hd-jug-info{flex:1 1 92px;min-width:0;}
   /* Foto junto al nombre antes de empezar (28 nov 2026): la mesa ve la cara
      sin tocar nada. */
-  .hd-minifoto{width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;
+  .hd-minifoto{width:64px;height:64px;border-radius:10px;object-fit:cover;vertical-align:middle;
     margin-right:6px;border:1px solid #333;cursor:zoom-in;display:inline-block;background:#222;}
   .hd-minifoto.vacia{cursor:default;}
+  /* El botón de "sí viene": un interruptor, como en otras plataformas
+     (Mauricio, 30 nov 2026). Azul prendido; el verde es de los titulares. */
+  .hd-previo-equipos .hd-sw{width:60px !important;height:34px !important;border-radius:17px;position:relative;border-style:solid;}
+  .hd-previo-equipos .hd-sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#9a9a9a;transition:left .12s;}
+  .hd-previo-equipos .hd-sw.presente::after{left:29px;background:#fff;}
+  .hd-llego-lista .hd-minifoto{width:48px;height:48px;}
   .hd-sinfoto{display:inline-block;vertical-align:middle;margin-right:6px;padding:2px 6px;border-radius:6px;
     background:#e23b3b;color:#fff;font-size:10px;font-weight:900;letter-spacing:.4px;}
   .hd-sup-fila{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;}
@@ -1777,7 +1783,7 @@
 const ADMIN_NUEVO = new URLSearchParams(location.search).get("nuevo") !== "0";
 if(ADMIN_NUEVO){
   document.body.classList.add("nuevo");
-  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=2">');
+  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=3">');
 }
 </script>
 
@@ -7857,8 +7863,10 @@ function hdPresente(lado, indice){
     const sancion = hdSancionActiva(HD[lado], j.nombre);
     if(sancion){ alert(hdRazonSancion(j.nombre, sancion)); return; }
     if(!String(j.jersey || "").trim()){
-      alert("Antes de marcar a " + j.nombre + " ponle su número de jersey.");
-      return;
+      // El número se pide aquí mismo: en el primer partido de la temporada nadie lo trae.
+      const n = prompt("¿Qué número trae " + j.nombre + "?", "");
+      if(!n || !String(n).trim()) return;
+      j.jersey = String(n).trim().slice(0, 3);
     }
     j.presente = true;
   }
@@ -7897,6 +7905,11 @@ function hdLlego(lado, indice){
   HD_LLEGO = null;
   hdGuardarRespaldo();
   hdRender();
+  /* Llegó tarde: su foto sale en grande para que la mesa lo compare (30 nov
+     2026). Antes, ya empezado el partido, había que acordarse de tocarlo. */
+  const alta = hdAltaDe(HD[lado], j.nombre);
+  if(alta && alta.foto) hdFotoDe(lado, indice);
+  else alert(j.nombre + " no tiene foto. Pídele su credencial digital.");
 }
 
 /* El mínimo para ARRANCAR un partido son 4 jugadores listos por equipo.
@@ -8877,6 +8890,11 @@ function hdMiniFotoHTML(lado, i){
   return `<span class="hd-sinfoto" title="No tiene foto: pide su credencial digital">SIN FOTO</span>`;
 }
 
+function hdFotoLlego(lado, j){
+  const alta = hdAltaDe(HD[lado], j.nombre);
+  return alta && alta.foto ? `<img class="hd-minifoto" src="${alta.foto}" alt="">` : '<span class="hd-sinfoto">SIN FOTO</span>';
+}
+
 /* Reportar suplantación. La mesa escoge el equipo, el jugador cuyo nombre
    dieron y al capitán. Quedan marcados en la hoja y, al guardar el partido,
    entran a Sanciones con su renglón del tabulador ya puesto: 2 partidos al
@@ -8943,8 +8961,9 @@ function hdPrevioHTML(){
     </div>
     <div class="hd-previo-ayuda">
       Cada quien ya trae su número de siempre. Con el capitán al lado, prende en
-      <strong style="color:#5AA2F0;">azul</strong> a los que <strong>sí vinieron</strong>.
-      Si alguien trae otro jersey, cámbiale el número (se pinta en naranja).
+      <strong style="color:#5AA2F0;">azul</strong> a los que <strong>van a jugar</strong>:
+      los que ya llegaron y los que avisaron que llegan tarde (la asistencia se cuenta hasta que entran a la cancha).
+      Del 3er cuarto en adelante ya no se puede prender a nadie. Si alguien trae otro jersey, cámbiale el número (se pinta en naranja).
       Al darle a <strong>Iniciar partido</strong> solo quedan los de azul, y ahí
       prendes en verde a los cinco que arrancan.
     </div>
@@ -9019,9 +9038,9 @@ function hdPrevioHTML(){
       const otro = !!j.habitual && num && num !== j.habitual;
       const sancion = hdSancionActiva(HD[lado], j.nombre);
       html += `<div class="hd-jug${vino ? " presente" : ""}${sinNumero ? " sin-numero" : ""}${sancion ? " sancionado" : ""}">
-        <button class="hd-circulo${vino ? " presente" : ""}${sinNumero ? " sin-numero" : ""}"
+        <button class="hd-circulo hd-sw${vino ? " presente" : ""}" role="switch" aria-checked="${vino ? "true" : "false"}"
                 onclick="hdPresente('${lado}',${i})"
-                title="${sinNumero ? "Ponle su número para poder marcarlo" : (vino ? "Quitar a " + j.nombre + " (no vino)" : "Marcar que " + j.nombre + " sí vino")}"
+                title="${sinNumero && !vino ? "Marcar que " + j.nombre + " va a jugar (te pide su número)" : (vino ? "Quitar a " + j.nombre + " (no vino)" : "Marcar que " + j.nombre + " sí vino")}"
                 aria-label="${vino ? "Presente" : "No vino"}"></button>
         <div class="hd-jcol">
           <input class="hd-jersey${otro ? " otro" : ""}${vino && repetidos.has(num) ? " repetido" : ""}" value="${j.jersey}" placeholder="#" maxlength="3"
@@ -9839,7 +9858,7 @@ function hdColumnaEquipo(lado){
               title="${aTiempo ? "Agregar a alguien del roster que acaba de llegar" : "Del 3º cuarto en adelante ya no se puede agregar a nadie"}">+ Llegó</button>
       ${aTiempo ? "" : '<span class="hoy-gris" style="font-size:12px;"> ya no se puede agregar a nadie (3º cuarto)</span>'}
       ${HD_LLEGO === lado && aTiempo ? '<div class="hd-llego-lista">' + faltan.map(({j, i}) =>
-        `<button class="mini-btn" onclick="hdLlego('${lado}',${i})">${j.jersey ? "#" + j.jersey + " " : ""}${j.nombre}${hdSancionActiva(HD[lado], j.nombre) ? " 🚫" : ""}</button>`).join("") + '</div>' : ""}
+        `<button class="mini-btn" onclick="hdLlego('${lado}',${i})">${hdFotoLlego(lado, j)}${j.jersey ? "#" + j.jersey + " " : ""}${j.nombre}${hdSancionActiva(HD[lado], j.nombre) ? " 🚫" : ""}</button>`).join("") + '</div>' : ""}
     </div>`;
   }
 
@@ -12508,7 +12527,7 @@ async function guardarCuota(equipo, valor){
   const msg = document.getElementById("pagosMsg");
   const monto = Math.max(0, Number(valor) || 0);
   const insc = INSCRIPCIONES.find(i=>i.equipo === equipo);
-  if(insc) insc.cuota = monto;          // se pinta al momento, sin esperar al servidor
+  if(insc){ insc.cuota = monto; insc.cuotaNormal = 0; }   // se pinta al momento; la que él escribe ya no sube sola
   msg.style.display = "block";
   msg.className = "msg";
   msg.textContent = "Guardando la cuota de " + equipo + "…";
@@ -13152,6 +13171,8 @@ function mapInscripcionesCsv(rows){
     equipo:    nombreEquipo(r["Nombre del Equipo"]),
     categoria: r["Categoría"] || "",
     cuota:     Number(String(r["Cuota"] || "").replace(/[^0-9.]/g, "")) || 0,
+    // A la que sube si no liquida antes de su primer partido (actualizarCuotas_ en el .gs).
+    cuotaNormal: Number(String(r["Cuota Normal"] || "").replace(/[^0-9.]/g, "")) || 0,
     capSub:    r["Capitán / Sub-capitán"] || "",
     estatus:   r["Estatus"] || "Pendiente",
     codigo:    r["Código"] || "",
@@ -13161,6 +13182,12 @@ function mapInscripcionesCsv(rows){
 
 /* La cuota de un equipo: la que se le puso a mano. Si todavía no tiene, se
    usa la de CONFIG para no dejar la columna vacía. */
+/* "Sube a $9,500 si no liquida antes de su primer partido". */
+function cuotaSube(equipo, pagado){
+  const i = INSCRIPCIONES.find(x => x.equipo === equipo);
+  if(!i || !i.cuotaNormal || i.cuotaNormal <= i.cuota || pagado >= i.cuota) return "";
+  return `<div style="font-size:11px;color:#888;margin-top:3px;">${pesos(i.cuotaNormal)} después de su primer partido</div>`;
+}
 function cuotaDe(equipo){
   const insc = INSCRIPCIONES.find(i=>i.equipo === equipo);
   const puesta = insc && Number(insc.cuota);
@@ -13235,7 +13262,7 @@ function renderPagos(){
       <td class="cruces-team-col">${equipo}</td>
       <td style="color:#888;">${CATEGORIA_POR_EQUIPO[equipo] || "—"}</td>
       <td><input class="fin-cuota" type="number" min="0" value="${cuota || ""}" placeholder="0"
-                 onchange="guardarCuota('${eq}', this.value)"></td>
+                 onchange="guardarCuota('${eq}', this.value)">${cuotaSube(equipo, pagado)}</td>
       <td>${pesos(pagado)}</td>
       <td>${cuota ? pesos(saldo) : "—"}</td>
       <td class="${claseFila}">${estatus}</td>
@@ -14562,6 +14589,6 @@ async function pdfCompartir(i){
   }
 }
 </script>
-<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=2"><\/script>');</script>
+<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=3"><\/script>');</script>
 </body>
 </html>
