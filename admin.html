@@ -12031,11 +12031,37 @@ function finLeerConfig(){
 }
 function finGuardarConfig(c){
   try{ localStorage.setItem(finClave(), JSON.stringify(c)); }catch(e){}
+  finSubir(c);
+}
+/* Y al servidor, para que sean los mismos en la computadora y el celular
+   (Mauricio, 30 nov 2026: él edita las cantidades y la plataforma hace la
+   cuenta sobre eso). Si falla se le avisa; en este navegador ya quedó. */
+async function finSubir(c){
+  // El renglón se busca al final: la pantalla se repinta mientras se guarda.
+  const avisar = (color, t) => { const el = document.getElementById("finAviso"); if(el){ el.style.color = color; el.textContent = t; } };
+  try{
+    await postAppsScript({ action: "guardarFinanzas", clave: CONFIG.adminPassword, temporada: finTemporada(), config: c });
+    avisar("#4caf74", "Guardado.");
+  }catch(e){
+    avisar("#F37228", "Quedó solo en este navegador: " + e.message);
+  }
+}
+async function finBajar(){
+  const t = finTemporada(), clave = finClave();
+  try{
+    const d = await postAppsScript({ action: "leerFinanzas", clave: CONFIG.adminPassword });
+    const g = d.finanzas && d.finanzas[t];
+    if(!g) return;
+    localStorage.setItem(clave, JSON.stringify(g));
+    if(t === finTemporada()) renderFinanzas();
+  }catch(e){ console.warn("finanzas:", e); }
 }
 function finCambiar(campo, valor){
   if(TEMPORADA_VISTA){ renderFinanzas(); return; }   // lo pasado es solo consulta
   const c = finLeerConfig();
-  c[campo] = (campo === "inicio") ? String(valor) : Math.max(0, Number(valor) || 0);
+  // Un total en blanco vuelve a la fórmula.
+  if(/^fijo/.test(campo) && String(valor).trim() === "") delete c[campo];
+  else c[campo] = (campo === "inicio") ? String(valor) : Math.max(0, Number(valor) || 0);
   finGuardarConfig(c);
   renderFinanzas();
 }
@@ -12238,10 +12264,13 @@ function finNumeros(){
   const p = finPartidos(cfg);
   const dias = finCalendario(cfg, p.total);
 
-  const arbitraje  = p.total * cfg.costoArbitraje;
-  const video      = p.total * cfg.costoVideo;
-  const renta      = p.equipos * cfg.rentaPorEquipo;
-  const coordinador= dias.length * cfg.pagoCoordinador;
+  /* Si Mauricio escribió el total de un gasto (la renta fija del Gante, por
+     ejemplo), ese manda; si no, sale de la fórmula. */
+  const o = (fijo, formula) => typeof fijo === "number" ? fijo : formula;
+  const arbitraje  = o(cfg.fijoArbitraje, p.total * cfg.costoArbitraje);
+  const video      = o(cfg.fijoVideo, p.total * cfg.costoVideo);
+  const renta      = o(cfg.fijoRenta, p.equipos * cfg.rentaPorEquipo);
+  const coordinador= o(cfg.fijoCoordinador, dias.length * cfg.pagoCoordinador);
   const trofeos    = cfg.trofeos;
   /* Los gastos fijos salen de la fórmula; los variables, de lo que Mauricio
      haya capturado. El balance tiene que restar los dos. */
@@ -12265,6 +12294,7 @@ function pagosSubTab(cual){
   });
   if(cual === "general"){
     renderFinanzas();
+    finBajar();
     renderCobranza();
     renderGastos();
     /* Los gastos viven en su propia hoja y no vienen en la carga inicial:
@@ -12387,7 +12417,13 @@ function renderFinanzas(){
     campo("partidosEntreSemana", "Partidos lun–jue", c.partidosEntreSemana) +
     campo("partidosSabado", "Partidos sábado", c.partidosSabado) +
     campo("partidosDomingo", "Partidos domingo (desde 2027)", c.partidosDomingo) +
-    campo("inicio", "Arranca", c.inicio, "date");
+    campo("inicio", "Arranca", c.inicio, "date") +
+    campo("fijoRenta", "Renta total (vacío = por equipo)", c.fijoRenta ?? "") +
+    campo("fijoArbitraje", "Arbitraje total (vacío = por partido)", c.fijoArbitraje ?? "") +
+    campo("fijoVideo", "Video total (vacío = por partido)", c.fijoVideo ?? "") +
+    campo("fijoCoordinador", "Coordinador total (vacío = por día)", c.fijoCoordinador ?? "") +
+    '<div id="finAviso" style="flex-basis:100%;grid-column:1/-1;font-size:13px;"></div>';
+  const detalle = (fijo, formula) => typeof fijo === "number" ? "total que pusiste" : formula;
 
   // --- Entra y sale ---
   const fila = (etiqueta, detalle, monto, clase)=>`
@@ -12402,10 +12438,10 @@ function renderFinanzas(){
              f.p.equipos + " equipos inscritos" + (f.sinCuota ? " · " + f.sinCuota + " todavía sin cuota puesta" : ""),
              f.ingresos, "fin-ingreso")}
       <tr><td colspan="2" style="color:#e2544a;font-weight:900;font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:14px 10px 4px;">Sale</td></tr>
-      ${fila("Arbitraje", f.p.total + " partidos × " + pesos(c.costoArbitraje), f.arbitraje, "fin-egreso")}
-      ${fila("Video", f.p.total + " partidos × " + pesos(c.costoVideo), f.video, "fin-egreso")}
-      ${fila("Renta", f.p.equipos + " equipos × " + pesos(c.rentaPorEquipo), f.renta, "fin-egreso")}
-      ${fila("Coordinador", f.dias.length + " días de partidos × " + pesos(c.pagoCoordinador), f.coordinador, "fin-egreso")}
+      ${fila("Arbitraje", detalle(c.fijoArbitraje, f.p.total + " partidos × " + pesos(c.costoArbitraje)), f.arbitraje, "fin-egreso")}
+      ${fila("Video", detalle(c.fijoVideo, f.p.total + " partidos × " + pesos(c.costoVideo)), f.video, "fin-egreso")}
+      ${fila("Renta", detalle(c.fijoRenta, f.p.equipos + " equipos × " + pesos(c.rentaPorEquipo)), f.renta, "fin-egreso")}
+      ${fila("Coordinador", detalle(c.fijoCoordinador, f.dias.length + " días de partidos × " + pesos(c.pagoCoordinador)), f.coordinador, "fin-egreso")}
       ${fila("Trofeos", "monto fijo", f.trofeos, "fin-egreso")}
       ${fila("Gastos variables e inversión",
              GASTOS.length ? GASTOS.length + " capturado(s) abajo" : "todavía ninguno",
