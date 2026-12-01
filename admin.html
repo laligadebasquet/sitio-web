@@ -1758,6 +1758,14 @@
   .pdf-previa h3{margin:0 0 4px;font-size:15px;}
   .pdf-previa h4{margin:8px 0 2px;color:var(--text-soft);font-size:13px;}
   .pdf-aviso{margin-top:8px;padding:8px 10px;border-left:3px solid var(--accent);background:var(--surface);}
+
+  /* Selector de temporada (30 nov 2026) */
+  #temporadaBarra{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border:1px solid var(--line,#333);border-radius:10px;}
+  #temporadaBarra label{margin:0;font-weight:800;}
+  #temporadaBarra select{width:auto;margin:0;min-width:190px;}
+  #temporadaBarra.pasada{border-color:#F37228;background:rgba(243,114,40,.12);}
+  #temporadaNota{color:#F37228;font-weight:700;font-size:14px;}
+  nav.tabs button.fuera-temporada{display:none !important;}
 </style>
 </head>
 <body>
@@ -1830,6 +1838,14 @@
        los acentos rotos en el backend, el Admin se sentía lento y nadie veía
        que Google estaba contestando "Estadísticas no autorizada". -->
   <div class="config-warning" id="avisoCarga" style="display:none;"></div>
+  <!-- La temporada que se ve en TODAS las secciones (Mauricio, 30 nov 2026:
+       "en cada sección poder escoger la temporada para comparar"). Solo la
+       ve él; lo pasado es solo consulta. -->
+  <div id="temporadaBarra" style="display:none;">
+    <label for="temporadaSel">Temporada</label>
+    <select id="temporadaSel" onchange="cambiarTemporada(this.value)"></select>
+    <span id="temporadaNota"></span>
+  </div>
 
   <!-- ============ TAB: HOY ============ -->
   <!-- Lo primero que se ve al entrar: qué hay que hacer hoy. Antes se caía
@@ -2589,7 +2605,7 @@
     <!-- Torneo 3x3 (26 oct 2026, Mauricio): quién se inscribió, cuántos
          lugares quedan por categoría y el botón de Pagado, para no escribirlo
          a mano en la hoja "Inscripción 3x3". -->
-    <div class="card" id="t3AdminCard">
+    <div class="card" id="t3AdminCard" style="display:none;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <h2 style="margin:0;">Torneo 3x3</h2>
         <button class="mini-btn" id="t3AdminRecargar" onclick="cargar3x3Admin(true)">↻ Actualizar</button>
@@ -2647,7 +2663,7 @@
            Sale UNA vez, a la hora que dice el servidor, y no a quien ya esta
            en un equipo del 3x3. Va aparte de la lista de abajo porque no se
            dispara por nada que pase en la liga: es un envio programado. -->
-      <div id="c3x3Caja" style="margin:0 0 16px;padding:14px 16px;border:1px solid var(--line, #333);border-radius:10px;">
+      <div id="c3x3Caja" style="display:none;margin:0 0 16px;padding:14px 16px;border:1px solid var(--line, #333);border-radius:10px;">
         <div style="font-weight:800;margin-bottom:6px;">Correo del 3x3 a los jugadores</div>
         <div id="c3x3Estado" style="font-size:14px;line-height:1.6;color:var(--text-soft);">Cargando…</div>
         <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
@@ -3904,6 +3920,17 @@ async function postAppsScript(payload){
      lleguen los datos frescos (ver COPIA_PUBLICA). Leer no espera. */
   if(ESPERA_FRESCOS && !esLectura(payload && payload.action)) await ESPERA_FRESCOS;
 
+  /* Viendo una temporada pasada: se lee de su copia y no se guarda nada. */
+  const vistaAlPedir = TEMPORADA_VISTA;
+  const deTemporada = TEMPORADA_LECTURAS.indexOf(payload && payload.action) > -1;
+  if(vistaAlPedir){
+    if(!esLectura(payload.action)){
+      const e = new Error("Estás viendo " + vistaAlPedir.toUpperCase() + ": es solo consulta. Regresa a la temporada actual para guardar.");
+      e.claro = true; throw e;
+    }
+    if(deTemporada) payload = Object.assign({}, payload, { verTemporada: vistaAlPedir });
+  }
+
   let ultimoError = null;
   for(let i = 0; i <= ESPERAS_REINTENTO.length; i++){
     try{
@@ -3920,6 +3947,11 @@ async function postAppsScript(payload){
         const e = new Error(data.error || "Error desconocido");
         e.claro = true;   // Apps Script SÍ contestó: es un error de verdad
         throw e;
+      }
+      /* Cambió de temporada mientras llegaba: esto ya no es lo que se ve. */
+      if(deTemporada && TEMPORADA_VISTA !== vistaAlPedir){
+        const e = new Error("Cargando la otra…");
+        e.claro = true; throw e;
       }
       return data;
     }catch(err){
@@ -4199,8 +4231,70 @@ function mapAltasJugadores(rows){
     .sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
 }
 
+/* ============================================================
+   TEMPORADA QUE SE VE (30 nov 2026)
+   Vacío = la actual. Con una pasada, todo lo de estas lecturas sale de la
+   copia del Sheet de esa temporada (ssDeTemporada_ en el Apps Script) y las
+   pestañas que solo sirven para trabajar se esconden. Se cambia sin recargar
+   para no volver a pedir la clave.
+   ============================================================ */
+const TEMPORADA_LECTURAS = ["leerHojasAdmin", "leerInscripciones", "leerCasacas", "leerSanciones",
+  "leerEncuestaSalida", "leerPublico", "leerMinutas", "leerCedulas", "leerPagosPendientes"];
+const TEMPORADA_PESTANAS = ["rol", "pasado", "links", "minuta", "publico", "equipos", "asistencia",
+  "inscripciones", "pagos", "efectivo", "sanciones", "encuesta"];
+let TEMPORADAS = null;       // { actual, pasadas }; null = todavía no se pide
+let TEMPORADA_VISTA = "";
+
+async function cargarTemporadas(){
+  try{
+    const d = await postAppsScript({ action: "leerTemporadas", clave: CONFIG.adminPassword });
+    TEMPORADAS = d.temporadas || null;
+  }catch(e){ console.warn("temporadas:", e); }   // sin la lista, el Admin sigue igual
+  pintarTemporada();
+}
+function pintarTemporada(){
+  const barra = document.getElementById("temporadaBarra");
+  if(!barra || STAFF || !TEMPORADAS || !TEMPORADAS.pasadas.length) return;
+  const todas = [TEMPORADAS.actual].concat(TEMPORADAS.pasadas);
+  document.getElementById("temporadaSel").innerHTML = todas.map(t =>
+    `<option value="${escHtml(t)}"${t === (TEMPORADA_VISTA || TEMPORADAS.actual) ? " selected" : ""}>${escHtml(t.toUpperCase())}${t === TEMPORADAS.actual ? " (actual)" : ""}</option>`).join("");
+  document.getElementById("temporadaNota").textContent = TEMPORADA_VISTA ? "Solo consulta: aquí no se guarda nada." : "";
+  barra.style.display = "flex";
+  barra.classList.toggle("pasada", !!TEMPORADA_VISTA);
+  document.querySelectorAll("nav.tabs button").forEach(b => {
+    b.classList.toggle("fuera-temporada", !!TEMPORADA_VISTA && TEMPORADA_PESTANAS.indexOf(b.dataset.view) === -1);
+  });
+}
+async function cambiarTemporada(t){
+  const nueva = TEMPORADAS && t !== TEMPORADAS.actual ? t : "";
+  if(nueva === TEMPORADA_VISTA) return;
+  /* Con un partido a medias en la hoja digital no se cambia: se podría
+     guardar encima, y cambiar las listas de jugadores a media captura. */
+  if(HD && !HD.cerrado && hdYaInicio()){
+    alert("Hay un partido abierto en Cédulas. Ciérralo antes de ver otra temporada.");
+    pintarTemporada(); return;
+  }
+  if(!DATOS_FRESCOS || ACTUALIZANDO){ alert("Espera a que termine de cargar."); pintarTemporada(); return; }
+  TEMPORADA_VISTA = nueva;
+  // Nada de la otra se queda en pantalla mientras llega esta.
+  EQUIPOS = []; CATEGORIA_POR_EQUIPO = {}; MATCHES = []; ROSTERS = {}; RESULTADOS = []; ASISTENCIA = {};
+  ASISTENCIA_FILAS = []; ESTADISTICAS_ADMIN = []; PAGOS = []; INSCRIPCIONES = []; INSCRIPCIONES_CARGADAS = false;
+  ALTAS_JUGADORES = []; REPROGRAMACIONES = null; SANCIONES = []; MINUTAS = []; PUBLICO = []; CEDULAS = [];
+  GASTOS = []; PAGOS_JP = []; ENCUESTA = { temas: [], respuestas: [] };
+  Object.assign(EF, { casacas: [], cortes: [], retiros: [], caja: 0, cargado: false });
+  HOY.pedido = false; _reintentosAuto = 0;
+  pintarTemporada();
+  const activo = document.querySelector("nav.tabs button.active");
+  const vista = activo ? activo.dataset.view : "rol";
+  const destino = TEMPORADA_VISTA && TEMPORADA_PESTANAS.indexOf(vista) === -1 ? "asistencia" : vista;
+  await initData();
+  irA(destino);
+}
+
 async function initData(){
   let usedFallback = false;
+  const vistaAlCargar = TEMPORADA_VISTA;
+  if(!STAFF && !TEMPORADAS) cargarTemporadas();
   ERRORES_CARGA = [];   // se reinicia en cada carga
   ACTUALIZANDO = true;
   /* La primera vez, si hay copia de la última visita, se pinta ya. */
@@ -4236,9 +4330,10 @@ async function initData(){
       ? ((permisoStaff("cedulas") || permisoStaff("minuta")) ? ["Integrantes"] : [])
       : ["Integrantes", "Pagos"];
     const errorPublico = {};
-    const pedidoPublico = leerDelSheetConReintentos([
-      "Equipos","Rol de Partidos","Resultados","Asistencia","Estadísticas"
-    ], errorPublico);
+    const hojasDelArranque = ["Equipos","Rol de Partidos","Resultados","Asistencia","Estadísticas"];
+    const pedidoPublico = vistaAlCargar
+      ? postAppsScript({ action: "leerHojasAdmin", clave: CONFIG.adminPassword, hojas: hojasDelArranque }).then(d => d.hojas)
+      : leerDelSheetConReintentos(hojasDelArranque, errorPublico);
     const pedidoPrivado = hojasPrivadas.length ? postAppsScript({
       action: "leerHojasAdmin",
       clave: CONFIG.adminPassword,
@@ -4253,6 +4348,7 @@ async function initData(){
     const inicioArranque = Date.now();
     const [rPublico, rPrivado, rInscripciones] =
       await Promise.allSettled([pedidoPublico, pedidoPrivado, pedidoInscripciones]);
+    if(vistaAlCargar !== TEMPORADA_VISTA) return;   // ya se pidió otra temporada
     // Medir antes de opinar: queda en la consola cuánto tardó de verdad.
     console.info("Arranque: las 3 lecturas tardaron " + ((Date.now() - inicioArranque) / 1000).toFixed(1) + " s");
 
@@ -4261,7 +4357,7 @@ async function initData(){
       aplicarHojasPublicas(datos);
       DATOS_FRESCOS = true;
       MOSTRANDO_COPIA = 0;
-      guardarCopiaPublica(datos, Date.now());
+      if(!vistaAlCargar) guardarCopiaPublica(datos, Date.now());
     } else {
       usedFallback = true;
       ERRORES_CARGA.push("equipos y calendario" + (errorPublico.mensaje ? " (" + errorPublico.mensaje + ")" : ""));
@@ -6280,6 +6376,9 @@ async function cambiarAltas(){
    ============================================================ */
 const T3A_CATEGORIAS = ["Femenil A", "Varonil A", "Femenil B", "Varonil B"];
 let T3A_PEDIDO = false, T3A_DATOS = null;
+/* El torneo no se hizo: Mauricio pidió que ya no salga en el Admin (30 nov
+   2026). La hoja sigue guardada; si se hace otro, se pone en true. */
+const TORNEO_3X3_EN_ADMIN = false;
 const t3aEsc = t => String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
 async function cargar3x3Admin(aMano){
@@ -11525,7 +11624,8 @@ function jsAttr(t){
 }
 
 function renderInscripciones(){
-  if(!T3A_PEDIDO) cargar3x3Admin(false);
+  if(TORNEO_3X3_EN_ADMIN) document.getElementById("t3AdminCard").style.display = "";
+  if(TORNEO_3X3_EN_ADMIN && !T3A_PEDIDO) cargar3x3Admin(false);
   const tabla = document.getElementById("inscripcionesTable");
   const orden = {"Pendiente":0, "Aprobado":1, "Rechazado":2};
   const lista = [...INSCRIPCIONES].sort((a,b)=>{
@@ -13448,7 +13548,8 @@ async function renderCorreos(){
      gente vino a usar. */
   try{ cargarPatrosAdmin(); }catch(e){ console.warn("patrocinadores:", e); }
   /* El correo del 3x3 tampoco debe tumbar el editor si algo falla. */
-  try{ if(!C3X3_LEIDO){ C3X3_LEIDO = true; c3x3Accion("estado"); } }catch(e){ console.warn("correo 3x3:", e); }
+  if(TORNEO_3X3_EN_ADMIN) document.getElementById("c3x3Caja").style.display = "";
+  try{ if(TORNEO_3X3_EN_ADMIN && !C3X3_LEIDO){ C3X3_LEIDO = true; c3x3Accion("estado"); } }catch(e){ console.warn("correo 3x3:", e); }
 }
 
 /* ------------------------------------------------------------
