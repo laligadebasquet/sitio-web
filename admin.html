@@ -1787,7 +1787,7 @@
 const ADMIN_NUEVO = new URLSearchParams(location.search).get("nuevo") !== "0";
 if(ADMIN_NUEVO){
   document.body.classList.add("nuevo");
-  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=6">');
+  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=7">');
 }
 </script>
 
@@ -2659,6 +2659,7 @@ if(ADMIN_NUEVO){
       <h2>Altas de jugadores recientes</h2>
       <div class="empty-state" style="text-align:left; padding:0 0 14px 0;">
         Jugadores que se dieron de alta desde la página, del más reciente al más viejo.
+        <strong id="altasCelulares"></strong>
       </div>
       <div class="cruces-scroll">
         <table class="cruces-table" id="altasJugadoresTable"></table>
@@ -4245,6 +4246,7 @@ function mapAltasJugadores(rows){
       nombre: nombreJugador(r["Nombre Completo"], r["Apellido"]),
       equipo: nombreEquipo(r["Equipo"]),
       correo: r["Correo"] || "",
+      cel: String(r["Celular"] || "").replace(/\D/g, "").slice(-10),
       foto: r["Foto"] || "",
       ts: r["Timestamp"] || "",
       fechaNac: r["Fecha de Nacimiento"] || "",
@@ -12997,6 +12999,12 @@ async function corregirCorreoDe(nombre, equipo, correoActual){
 }
 
 /* Últimas altas de jugadores, del más reciente al más viejo. */
+/* El celular es opcional: aquí Mauricio ve si lo están poniendo (1 dic 2026). */
+function celularDeAltaHTML(cel){
+  if(!cel) return '<span style="color:#888;">No lo puso</span>';
+  const bonito = cel.length === 10 ? cel.replace(/^(\d{2})(\d{4})(\d{4})$/, "$1 $2 $3") : cel;
+  return cel.length === 10 ? `<a href="https://wa.me/52${cel}" target="_blank" rel="noopener" style="color:inherit;font-weight:700;">${bonito}</a>` : escHtml(bonito);
+}
 function renderAltasJugadores(){
   const tabla = document.getElementById("altasJugadoresTable");
   // Se usa ALTAS_JUGADORES (que sí trae la fecha) en vez de ROSTERS, que
@@ -13009,7 +13017,7 @@ function renderAltasJugadores(){
     tabla.innerHTML = CARGANDO ? FILA_CARGANDO : '<tr><td class="empty-state">Todavía no hay jugadores dados de alta.</td></tr>';
     return;
   }
-  let html = "<tr><th>Jugador</th><th>Equipo</th><th>Correo</th><th>Fecha de alta</th><th>Foto</th><th></th></tr>";
+  let html = "<tr><th>Jugador</th><th>Equipo</th><th>Celular</th><th>Correo</th><th>Fecha de alta</th><th>Foto</th><th></th></tr>";
   // OJO: la foto es un data URL de cientos de miles de caracteres. Al botón
   // se le pasa el ÍNDICE, nunca la foto: meterla en el onclick generaría un
   // HTML gigantesco y tumbaría la página.
@@ -13025,12 +13033,16 @@ function renderAltasJugadores(){
     html += `<tr>
       <td>${escHtml(f.nombre)}</td>
       <td>${escHtml(f.equipo)}</td>
+      <td>${celularDeAltaHTML(f.cel)}</td>
       <td>${escHtml(f.correo || "—")}</td>
       <td>${escHtml(f.ts || "—")}</td>
       <td>${btnFoto}</td>
       <td><button class="mini-btn" onclick="corregirCorreoDe('${seguro(f.nombre)}','${seguro(f.equipo)}','${seguro(f.correo)}')">Corregir correo</button></td>
     </tr>`;
   });
+  const conCel = filas.filter(f => f.cel).length;
+  const resumen = document.getElementById("altasCelulares");
+  if(resumen) resumen.textContent = `${conCel} de ${filas.length} pusieron su celular (${Math.round(conCel * 100 / filas.length)}%).`;
   html += `<tr><td colspan="3" class="empty-state" style="text-align:left;">
       ${filas.length} jugador${filas.length===1?"":"es"} en total${filas.length>30?" (se muestran los 30 más recientes)":""}.
     </td></tr>`;
@@ -14662,6 +14674,6 @@ async function pdfCompartir(i){
   }
 }
 </script>
-<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=6"><\/script>');</script>
+<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=7"><\/script>');</script>
 </body>
 </html>
