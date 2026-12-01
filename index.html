@@ -9720,9 +9720,9 @@ function reiElegir(i){
       <input type="email" id="reiCorreo" maxlength="80" placeholder="correo@ejemplo.com" autocomplete="off">
       <div class="ayuda">Si lo dejas vacío, se queda el que ya tenemos.</div></div>`}
     <div class="insc-campo">
-      <label for="reiCel">Tu celular (WhatsApp)</label>
+      <label for="reiCel">Tu celular (WhatsApp) <span style="font-weight:400;">(opcional)</span></label>
       <input type="tel" id="reiCel" maxlength="20" placeholder="81 1234 5678" autocomplete="tel">
-      <div class="ayuda">Opcional. Si lo pones, cuando empiece la temporada la información te llegará por WhatsApp. Mientras, y si no lo pones, por correo.</div></div>
+      <div class="ayuda">Para mandarte tus partidos y resultados por WhatsApp. Si no lo pones, te llegan por correo.</div></div>
     <div id="reiCarta"></div>
     <button class="insc-btn" id="reiBtn" onclick="reiConfirmar()">SÍ, CONFIRMAR</button>
     <button class="insc-btn" style="background:transparent;color:var(--text-soft);margin-top:8px;" onclick="abrirEquipoReinscripcion(REI.codigo)">No soy yo</button>
@@ -10171,9 +10171,9 @@ function formJugadorHTML(){
       <!-- Celular (25 nov 2026): Mauricio quiere poder mandar avisos y la
            cédula por WhatsApp. -->
       <div class="insc-campo">
-        <label for="iJgCelular">Celular (WhatsApp)</label>
+        <label for="iJgCelular">Celular (WhatsApp) <span style="font-weight:400;">(opcional)</span></label>
         <input type="tel" id="iJgCelular" maxlength="20" placeholder="81 1234 5678" autocomplete="tel">
-        <div class="ayuda">Opcional. Si lo pones, cuando empiece la temporada la información te llegará por WhatsApp. Mientras, y si no lo pones, por correo.</div>
+        <div class="ayuda">Para mandarte tus partidos y resultados por WhatsApp. Si no lo pones, te llegan por correo.</div>
       </div>
       <div class="insc-campo">
         <label>Tu foto <span class="req">*</span></label>
