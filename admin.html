@@ -774,6 +774,10 @@
   .hd-previo-equipos .hd-sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#9a9a9a;transition:left .12s;}
   .hd-previo-equipos .hd-sw.presente::after{left:29px;background:#fff;}
   .hd-llego-lista .hd-minifoto{width:48px;height:48px;}
+  /* Antes de empezar nadie está "en cancha" y en la tableta todos salían
+     opacos, con todo y foto: justo lo que hay que ver bien (1 dic 2026). */
+  .hd-previo-equipos .hd-jug:not(.sancionado){opacity:1 !important;}
+  .hd-previo-equipos .hd-jug.sin-numero .hd-jug-nombre{color:#eee;}
   .hd-sinfoto{display:inline-block;vertical-align:middle;margin-right:6px;padding:2px 6px;border-radius:6px;
     background:#e23b3b;color:#fff;font-size:10px;font-weight:900;letter-spacing:.4px;}
   .hd-sup-fila{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;}
@@ -797,6 +801,7 @@
   .hd-jug.presente{background:rgba(31,111,209,.14);}
   .hd-jersey.otro{border-color:#F3A128 !important;color:#F3A128 !important;}
   .hd-habitual{display:block;font-size:10px;color:#F3A128;line-height:1.1;margin-top:2px;}
+  .hd-jersey.falta{border-color:#F3A128 !important;background:rgba(243,161,40,.22) !important;}
   .hd-jersey.repetido{border-color:#FF4D5E !important;color:#FF4D5E !important;}
   .hd-llego{margin-top:8px;}
   .hd-llego-lista{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
@@ -1783,7 +1788,7 @@
 const ADMIN_NUEVO = new URLSearchParams(location.search).get("nuevo") !== "0";
 if(ADMIN_NUEVO){
   document.body.classList.add("nuevo");
-  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=3">');
+  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=4">');
 }
 </script>
 
@@ -7667,7 +7672,7 @@ function hdClaveDe(m){
 function hdNuevoJugador(nombre, habitual){
   /* "presente" = la mesa lo marcó en azul antes del salto (o con "+ Llegó").
      Solo los presentes aparecen en el partido; ver hdEsPresente.
-     "habitual" = el número que más ha usado en la temporada: con él ya viene
+     "habitual" = el último número que usó en la temporada: con él ya viene
      puesto, y si hoy trae otro se pinta en naranja (ver hdJerseyHabitual). */
   return { nombre, jersey: habitual || "", habitual: habitual || "", presente: false,
            q: {1:0, 2:0, 3:0, 4:0}, triples: 0, fp: 0, ftf: 0,
@@ -7698,7 +7703,11 @@ function hdJerseyHabitual(equipo, nombre){
   });
   const nums = Object.keys(cuenta);
   if(!nums.length) return "";
-  nums.sort((a, b) => (cuenta[b] - cuenta[a]) || String(ultima[b]).localeCompare(String(ultima[a])));
+  /* El último que usó, no el que más (Mauricio, 1 dic 2026: "el número que
+     vaya usando"): quien cambia del 10 al 23 ya sale con el 23. Solo cuenta
+     esta temporada: en el primer partido nadie trae número, porque pudieron
+     cambiar de uniforme. */
+  nums.sort((a, b) => String(ultima[b]).localeCompare(String(ultima[a])) || (cuenta[b] - cuenta[a]));
   return nums[0];
 }
 
@@ -7862,12 +7871,9 @@ function hdPresente(lado, indice){
   }else{
     const sancion = hdSancionActiva(HD[lado], j.nombre);
     if(sancion){ alert(hdRazonSancion(j.nombre, sancion)); return; }
-    if(!String(j.jersey || "").trim()){
-      // El número se pide aquí mismo: en el primer partido de la temporada nadie lo trae.
-      const n = prompt("¿Qué número trae " + j.nombre + "?", "");
-      if(!n || !String(n).trim()) return;
-      j.jersey = String(n).trim().slice(0, 3);
-    }
+    /* Se prende sin preguntar nada: la ventana del número hacía tedioso marcar
+       a todos (Mauricio, 1 dic 2026). Su casilla queda en naranja y sin
+       número no se puede iniciar (hdSinNumero). */
     j.presente = true;
   }
   hdGuardarRespaldo();
@@ -7892,12 +7898,9 @@ function hdLlego(lado, indice){
   if(!j) return;
   const sancion = hdSancionActiva(HD[lado], j.nombre);
   if(sancion){ alert(hdRazonSancion(j.nombre, sancion)); return; }
-  if(!String(j.jersey || "").trim()){
-    const n = prompt("¿Qué número trae " + j.nombre + "?", "");
-    if(!n || !String(n).trim()) return;
-    j.jersey = String(n).trim().slice(0, 3);
-  }
-  if(hdRepetidos(lado).has(j.jersey) || HD.jugadores[lado].some(o => o !== j && hdEsPresente(o) && String(o.jersey).trim() === j.jersey)){
+  // Sin ventana: si no trae número, su casilla queda vacía y no entra a la cancha hasta tenerlo.
+  const trae = String(j.jersey || "").trim();
+  if(trae && (hdRepetidos(lado).has(j.jersey) || HD.jugadores[lado].some(o => o !== j && hdEsPresente(o) && String(o.jersey).trim() === j.jersey))){
     alert("Ya hay un #" + j.jersey + " en " + HD[lado] + ". Cámbiale el número a " + j.nombre + " antes de agregarlo.");
     return;
   }
@@ -8694,13 +8697,37 @@ function hdJersey(lado, indice, valor){
   if(!HD) return;
   const j = HD.jugadores[lado][indice];
   j.jersey = String(valor).trim().slice(0,3);
-  if(!j.jersey && !hdYaInicio()) j.presente = false;   // sin número no puede estar marcado
   // Si le borran el número a alguien que estaba en cancha, sale de la cancha:
   // sin número la mesa no lo puede seguir. Pero si ya había entrado, "jugo"
   // se queda prendido — borrarle el número no borra que jugó.
   if(!j.jersey && j.encancha) j.encancha = false;
   hdGuardarRespaldo();
-  hdRender();   // el círculo se habilita (o se apaga) al momento
+  /* Al pintar de nuevo se perdía la casilla que la mesa acababa de tocar y
+     había que tocarla dos veces por jugador. Se espera a que el cursor llegue
+     a la siguiente y se le regresa. */
+  setTimeout(() => {
+    const id = document.activeElement ? document.activeElement.id : "";
+    hdRender();
+    if(/^hdj_/.test(id)) hdEnfocarNumero(id);
+  }, 0);
+}
+function hdEnfocarNumero(id){
+  const c = document.getElementById(id);
+  if(c){ c.focus(); if(c.select) c.select(); }
+}
+/* Los prendidos a los que les falta el número. */
+function hdSinNumero(lado){
+  return HD.jugadores[lado].map((j, i) => ({ j, i })).filter(x => hdEsPresente(x.j) && !String(x.j.jersey || "").trim());
+}
+/* Enter en una casilla brinca al siguiente prendido sin número. */
+function hdNumeroEnter(ev, lado, i){
+  if(ev.key !== "Enter") return;
+  ev.preventDefault();
+  const j = HD.jugadores[lado][i];
+  j.jersey = String(ev.target.value).trim().slice(0, 3);
+  const sig = hdSinNumero(lado)[0];
+  hdGuardarRespaldo(); hdRender();
+  if(sig) hdEnfocarNumero("hdj_" + lado + "_" + sig.i);
 }
 
 /* ---------- Quinteto en cancha ----------
@@ -8805,13 +8832,13 @@ function hdHacerCambio(indiceEntra){
    Devuelve pares {j, i} porque los botones necesitan el índice REAL dentro
    de HD.jugadores, no la posición en pantalla. */
 function hdOrdenados(lado){
-  /* Antes de arrancar se ve todo el roster (los marcados en azul arriba).
+  /* Antes de arrancar se ve todo el roster, en su orden.
      Ya en juego, SOLO los presentes: el que no vino no aparece, así que no
      se le puede anotar nada ni meter de cambio (14 oct 2026). */
   const lista = HD.jugadores[lado].map((j, i)=>({ j, i }));
-  if(!hdYaInicio()){
-    return lista.filter(x => hdEsPresente(x.j)).concat(lista.filter(x => !hdEsPresente(x.j)));
-  }
+  /* Antes de empezar no se mueve nadie de lugar: los prendidos se iban
+     arriba y el renglón siguiente cambiaba debajo del dedo. */
+  if(!hdYaInicio()) return lista;
   const vinieron = lista.filter(x => hdEsPresente(x.j));
   const conNumero = x => !!String(x.j.jersey || "").trim();
   return vinieron.filter(x=> x.j.encancha)
@@ -8960,7 +8987,7 @@ function hdPrevioHTML(){
       Semana ${HD.semana} · ${HD.categoria || ""}${HD.hora ? " · " + HD.hora : ""}
     </div>
     <div class="hd-previo-ayuda">
-      Cada quien ya trae su número de siempre. Con el capitán al lado, prende en
+      Desde el segundo partido cada quien ya trae el último número que usó; en el primero se escribe aquí (casilla naranja). Con el capitán al lado, prende en
       <strong style="color:#5AA2F0;">azul</strong> a los que <strong>van a jugar</strong>:
       los que ya llegaron y los que avisaron que llegan tarde (la asistencia se cuenta hasta que entran a la cancha).
       Del 3er cuarto en adelante ya no se puede prender a nadie. Si alguien trae otro jersey, cámbiale el número (se pinta en naranja).
@@ -9016,11 +9043,12 @@ function hdPrevioHTML(){
     const listos = hdListos(lado);
     const dentro = hdEnCancha(lado);
     const pocos = listos < HD_MINIMO_PARA_INICIAR;
+    const prendidos = jugadores.filter(hdEsPresente).length, sinNum = hdSinNumero(lado).length;
 
     html += `<div class="card">
       <div class="hd-previo-eq">
         <span class="nom">${HD[lado]}</span>
-        <span class="cont${pocos ? " pocos" : ""}">${listos} presentes</span>
+        <span class="cont${pocos ? " pocos" : ""}">${prendidos} ${prendidos === 1 ? "va a jugar" : "van a jugar"}${sinNum ? " · " + (sinNum === 1 ? "falta 1 número" : "faltan " + sinNum + " números") : ""}</span>
       </div>`;
 
     if(!jugadores.length){
@@ -9040,10 +9068,11 @@ function hdPrevioHTML(){
       html += `<div class="hd-jug${vino ? " presente" : ""}${sinNumero ? " sin-numero" : ""}${sancion ? " sancionado" : ""}">
         <button class="hd-circulo hd-sw${vino ? " presente" : ""}" role="switch" aria-checked="${vino ? "true" : "false"}"
                 onclick="hdPresente('${lado}',${i})"
-                title="${sinNumero && !vino ? "Marcar que " + j.nombre + " va a jugar (te pide su número)" : (vino ? "Quitar a " + j.nombre + " (no vino)" : "Marcar que " + j.nombre + " sí vino")}"
+                title="${(vino ? "Quitar a " + j.nombre + " (no vino)" : "Marcar que " + j.nombre + " sí vino")}"
                 aria-label="${vino ? "Presente" : "No vino"}"></button>
         <div class="hd-jcol">
-          <input class="hd-jersey${otro ? " otro" : ""}${vino && repetidos.has(num) ? " repetido" : ""}" value="${j.jersey}" placeholder="#" maxlength="3"
+          <input class="hd-jersey${otro ? " otro" : ""}${vino && repetidos.has(num) ? " repetido" : ""}${vino && sinNumero ? " falta" : ""}" id="hdj_${lado}_${i}" value="${j.jersey}" placeholder="#" maxlength="3"
+                 inputmode="numeric" autocomplete="off" onkeydown="hdNumeroEnter(event,'${lado}',${i})"
                  onchange="hdJersey('${lado}',${i},this.value)" title="Número de jersey">
           ${otro ? `<span class="hd-habitual">normalmente #${j.habitual}</span>` : ""}
         </div>
@@ -9123,6 +9152,14 @@ async function hdPorDefault(ganador){
 function hdIniciarPartido(){
   if(!HD || hdYaInicio()) return;
 
+  /* Nadie prendido sin número: si no, no se avanza (Mauricio, 1 dic 2026). */
+  const sinNum = ["local","visit"].flatMap(lado => hdSinNumero(lado).map(x => ({ lado, i: x.i, nombre: x.j.nombre })));
+  if(sinNum.length){
+    alert((sinNum.length === 1 ? "Falta el número de:" : "Faltan los números de:") + "\n\n" +
+          sinNum.map(x => x.nombre + " (" + HD[x.lado] + ")").join("\n") + "\n\nPónselo, o apágalo si no va a jugar.");
+    hdEnfocarNumero("hdj_" + sinNum[0].lado + "_" + sinNum[0].i);
+    return;
+  }
   /* La única puerta donde se cuentan jugadores. Después de arrancar, un
      equipo se puede quedar en 3 por expulsiones y el partido sigue. */
   const faltantes = ["local","visit"]
@@ -14589,6 +14626,6 @@ async function pdfCompartir(i){
   }
 }
 </script>
-<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=3"><\/script>');</script>
+<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=4"><\/script>');</script>
 </body>
 </html>
