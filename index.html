@@ -7355,7 +7355,7 @@ function construirReglamentoHTML(o){
 <p>No se puede consumir alcohol ni sustancias ilegales dentro de las instalaciones. El comportamiento de jugadores, coach y porra debe apegarse en todo momento a los lineamientos de conducta social establecidos en este reglamento.</p>
 
 <h3 class="reglamento-h1">II. Administrativo</h3>
-<p>La cuota de inscripción incluye arbitraje y mesa de toda la temporada, también los playoffs.</p>
+<p>La cuota de inscripción incluye arbitrajes de temporada regular y playoffs.</p>
 <p style="font-weight:700;margin-bottom:4px;">Formas de pago</p>
 <ul class="reglamento-list"><li>Forma 1: liquidando antes del primer partido, $${o.forma1.toLocaleString('es-MX')} MXN.</li><li>Forma 2: liquidando después del primer partido y antes del tercero, $${o.forma2.toLocaleString('es-MX')} MXN.</li></ul>
 <p>Si se elige la forma 2, antes del primer y del segundo partido deberá abonarse un mínimo de $1,500 MXN por partido.</p>
@@ -8111,7 +8111,9 @@ function cerrarHorarios(){
    Desde la Temporada Enero 2027 el precio es IGUAL en varonil y femenil y
    solo hay dos formas (Mauricio, 23 nov 2026): $9,000 liquidando antes del
    primer partido, $9,500 antes del tercero; si no, el equipo se da de baja.
-   Arbitraje y mesa incluidos, también en la liguilla. Aquí va el precio
+   Incluye arbitrajes de temporada regular y playoffs (la mesa no se
+   menciona: Mauricio, 30 nov 2026; la misma frase va en el reglamento, la
+   reinscripción y los correos del .gs). Aquí va el precio
    general: los descuentos de campeón y de equipo fiel los ve cada capitán
    en su reinscripción (25 nov 2026). Si cambian, cambiar también el
    reglamento (construirReglamentoHTML) y PRECIO_PRONTO_/PRECIO_NORMAL_ del
@@ -8741,7 +8743,7 @@ function pintarGraciasEncuesta(yaEstaba){
     <div class="enc-gracias">
       <b class="enc-gracias-titulo">¡Gracias! 🏀</b>
       <p class="insc-intro" style="margin:0 0 14px;">${yaEstaba ? "Desde este celular ya se contestó la encuesta." : "Recibimos tu respuesta."}
-      La siguiente temporada arranca el <b>lunes 18 de enero de 2027</b>. A finales de noviembre mandamos la información de inscripción.</p>
+      La siguiente temporada arranca el <b>lunes 18 de enero de 2027</b>. Las inscripciones ya están abiertas.</p>
       <button class="insc-btn" onclick="cerrarEncuesta()">CERRAR</button>
     </div>`;
 }
@@ -9602,7 +9604,7 @@ function reiCuotaHTML(c){
   /* word-break normal: .rei-link parte los links donde sea y aquí cortaba
      las palabras a la mitad ("tamb-ién"). */
   return `<div class="rei-link" style="margin:4px 0 16px;word-break:normal;">Tu inscripción: <b>${reiPesos(c.pronto)}</b> si liquidas antes de tu primer partido,
-    o <b>${reiPesos(c.normal)}</b> antes del tercero. Incluye arbitraje y mesa de toda la temporada, también los playoffs.</div>`;
+    o <b>${reiPesos(c.normal)}</b> antes del tercero. Incluye arbitrajes de temporada regular y playoffs.</div>`;
 }
 
 function reiListo(equipo, codigo, cuotas){
