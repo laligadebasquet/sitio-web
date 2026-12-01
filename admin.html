@@ -780,10 +780,9 @@
   .hd-previo-equipos .hd-jug.sin-numero .hd-jug-nombre{color:#eee;}
   .hd-sinfoto{display:inline-block;vertical-align:middle;margin-right:6px;padding:2px 6px;border-radius:6px;
     background:#e23b3b;color:#fff;font-size:10px;font-weight:900;letter-spacing:.4px;}
-  .hd-sup-fila{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;}
-  .hd-sup-fila label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#aaa;font-weight:700;}
-  .hd-sup-fila select{min-width:150px;}
-  .hd-sup-ya{margin-top:10px;font-size:12px;color:#ff8a8a;font-weight:700;}
+  .sup-g{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:12px 0;}
+  .sup-g label{display:block;font-size:12px;font-weight:700;}
+  .sup-g select{width:100%;margin-top:4px;}
   .hd-jug > .hd-btns{flex:0 0 auto;margin-left:auto;}
   .hd-jug:last-child{border-bottom:none;}
   .hd-jug.expulsado{background:rgba(226,59,59,.12);}
@@ -1788,7 +1787,7 @@
 const ADMIN_NUEVO = new URLSearchParams(location.search).get("nuevo") !== "0";
 if(ADMIN_NUEVO){
   document.body.classList.add("nuevo");
-  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=4">');
+  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=6">');
 }
 </script>
 
@@ -2277,6 +2276,8 @@ if(ADMIN_NUEVO){
         del partido.
       </p>
       <button class="mini-btn" onclick="cargarSanciones()">🔄 Actualizar</button>
+      <button class="mini-btn" id="supAbrir" style="display:none;" onclick="supAlternar()">Reportar suplantación</button>
+      <div id="supCaja" style="display:none;"></div>
       <div id="scResumen" class="mn-tiempos" style="margin-top:12px;"></div>
     </div>
     <div id="scLista"></div>
@@ -2643,7 +2644,7 @@ if(ADMIN_NUEVO){
     <div class="card">
       <h2>Inscripciones de equipos</h2>
       <div class="empty-state" style="text-align:left; padding:0 0 14px 0;">
-        Equipos que se inscribieron desde el formulario público de la Consola.
+        Equipos que se inscribieron desde la página.
         Los que están <strong>Pendientes</strong> ya aparecen en la lista de equipos
         (para que sus jugadores puedan darse de alta), pero no cuentan como aprobados
         hasta que les des el visto bueno aquí.
@@ -2657,7 +2658,7 @@ if(ADMIN_NUEVO){
     <div class="card">
       <h2>Altas de jugadores recientes</h2>
       <div class="empty-state" style="text-align:left; padding:0 0 14px 0;">
-        Jugadores que se dieron de alta por su cuenta desde la Consola, del más reciente al más viejo.
+        Jugadores que se dieron de alta desde la página, del más reciente al más viejo.
       </div>
       <div class="cruces-scroll">
         <table class="cruces-table" id="altasJugadoresTable"></table>
@@ -3265,7 +3266,7 @@ async function cargarHoy(){
     .then(d => { EF.casacas = (d.casacas && d.casacas.casacas) || []; EF.cortes = (d.casacas && d.casacas.cortes) || [];
                  EF.retiros = (d.casacas && d.casacas.retiros) || []; EF.caja = d.casacas ? Number(d.casacas.caja) || 0 : 0; EF.cargado = true; }));
   if(puede("sanciones")) tareas.push(postAppsScript({ action: "leerSanciones", clave: CONFIG.adminPassword })
-    .then(d => { SANCIONES = d.sanciones || []; }));
+    .then(d => { SANCIONES = d.sanciones || []; SUPLANTACIONES = d.suplantaciones || []; }));
   await Promise.allSettled(tareas);
   HOY.cargando = false;
   renderHoy();
@@ -7738,13 +7739,9 @@ function hdSancionados(){
   const salida = [];
   ["local","visit"].forEach(lado=>{
     HD.jugadores[lado].forEach(j=>{
-      /* j.suplantacion = "jugador" o "capitan": lo marcó la mesa con
-         "Reportar suplantación". Va con su renglón del tabulador ya puesto. */
-      const motivo = j.suplantacion === "jugador" ? "alinear-ausente"
-                   : j.suplantacion === "capitan" ? "suplantacion-capitan" : "";
-      if((j.ftf || 0) >= HD_FTF_SANCION || motivo){
+      if((j.ftf || 0) >= HD_FTF_SANCION){
         salida.push({ equipo: HD[lado], jugador: j.nombre, jersey: j.jersey || "",
-                      ftf: j.ftf, fp: j.fp, motivo });
+                      ftf: j.ftf, fp: j.fp });
       }
     });
   });
@@ -8879,7 +8876,7 @@ function hdFotoDe(lado, indice){
    botones. Antes todo salía junto desde el primer segundo.
    ============================================================ */
 /* ============================================================
-   FOTOS EN "ANTES DE EMPEZAR" Y REPORTE DE SUPLANTACIÓN (28 nov 2026)
+   FOTOS EN "ANTES DE EMPEZAR" (28 nov 2026)
 
    El coordinador de Mauricio: no se conoce a todos, y a veces dan en la
    mesa el nombre de alguien dado de alta que no vino, para que juegue otro
@@ -8920,63 +8917,6 @@ function hdMiniFotoHTML(lado, i){
 function hdFotoLlego(lado, j){
   const alta = hdAltaDe(HD[lado], j.nombre);
   return alta && alta.foto ? `<img class="hd-minifoto" src="${alta.foto}" alt="">` : '<span class="hd-sinfoto">SIN FOTO</span>';
-}
-
-/* Reportar suplantación. La mesa escoge el equipo, el jugador cuyo nombre
-   dieron y al capitán. Quedan marcados en la hoja y, al guardar el partido,
-   entran a Sanciones con su renglón del tabulador ya puesto: 2 partidos al
-   jugador y 1 al capitán. La sanción la aplica Juan Pablo (Mauricio). */
-let HD_SUP_LADO = "local";
-function hdSuplantacionHTML(){
-  if(!HD) return "";
-  const ya = [];
-  ["local","visit"].forEach(l => HD.jugadores[l].forEach(j=>{
-    if(j.suplantacion) ya.push(`${j.nombre} (${HD[l]}) · ${j.suplantacion === "capitan" ? "capitán, 1 partido" : "2 partidos"}`);
-  }));
-  const lado = HD_SUP_LADO;
-  const opcs = HD.jugadores[lado].map((j, i)=>`<option value="${i}">${j.nombre}</option>`).join("");
-  return `<div class="card hd-sup">
-    <h3 style="margin:0 0 6px 0;">Reportar suplantación</h3>
-    <p class="hd-previo-nota" style="margin:0 0 10px 0;">Dieron el nombre de alguien que <strong>no está en la cancha</strong>.
-      Sanción: <strong>2 partidos</strong> al jugador y <strong>1</strong> al capitán. La aplica Juan Pablo.</p>
-    <div class="hd-sup-fila">
-      <label>Equipo
-        <select id="hdSupLado" onchange="HD_SUP_LADO=this.value; hdRender();">
-          <option value="local"${lado === "local" ? " selected" : ""}>${HD.local}</option>
-          <option value="visit"${lado === "visit" ? " selected" : ""}>${HD.visit}</option>
-        </select></label>
-      <label>Nombre que dieron
-        <select id="hdSupJugador"><option value="">—</option>${opcs}</select></label>
-      <label>Capitán
-        <select id="hdSupCapitan"><option value="">—</option>${opcs}</select></label>
-      <button class="mini-btn" onclick="hdReportarSuplantacion()">Reportar</button>
-    </div>
-    ${ya.length ? `<div class="hd-sup-ya">Reportados: ${ya.join(" · ")}
-      <button class="mini-btn" onclick="hdQuitarSuplantaciones()">Quitar</button></div>` : ""}
-  </div>`;
-}
-function hdReportarSuplantacion(){
-  if(!HD) return;
-  const lado = HD_SUP_LADO;
-  const ij = document.getElementById("hdSupJugador").value;
-  const ic = document.getElementById("hdSupCapitan").value;
-  if(ij === "") return alert("Escoge el nombre que dieron en la mesa.");
-  if(ic === "") return alert("Escoge al capitán del equipo.");
-  if(ij === ic) return alert("El capitán no puede ser el mismo jugador cuyo nombre dieron.");
-  const j = HD.jugadores[lado][Number(ij)], c = HD.jugadores[lado][Number(ic)];
-  if(!confirm(`Reportar suplantación en ${HD[lado]}:\n\n· ${j.nombre}: 2 partidos de sanción\n· ${c.nombre} (capitán): 1 partido\n\nSe guarda con el partido y Juan Pablo aplica la sanción.`)) return;
-  j.suplantacion = "jugador";
-  c.suplantacion = "capitan";
-  /* No vino: que no se le cuente la asistencia. */
-  if(!hdYaInicio()) j.presente = false;
-  hdGuardarRespaldo();
-  hdRender();
-}
-function hdQuitarSuplantaciones(){
-  if(!HD || !confirm("¿Quitar los reportes de suplantación de este partido?")) return;
-  ["local","visit"].forEach(l => HD.jugadores[l].forEach(j=>{ delete j.suplantacion; }));
-  hdGuardarRespaldo();
-  hdRender();
 }
 
 function hdPrevioHTML(){
@@ -9088,8 +9028,6 @@ function hdPrevioHTML(){
     html += `</div>`;
   });
   html += `</div>`;
-
-  html += hdSuplantacionHTML();
 
   html += `<div class="card">
     <div class="hd-previo-btns">
@@ -9464,7 +9402,6 @@ function hdRender(){
   html += `</div>`;
 
   html += hdCambioHTML();
-  if(!HD.esPrueba) html += hdSuplantacionHTML();
 
   cont.innerHTML = html;
   if(document.body.classList.contains("hd-pc")) requestAnimationFrame(hdMedirBarra);
@@ -10435,6 +10372,88 @@ function estadoSancion(s, resultados, hoy){
            activa: partidos - cumplidos > 0, texto: textoDeSancion(partidos) };
 }
 
+/* ============================================================
+   REPORTAR SUPLANTACIÓN (Mauricio, 1 dic 2026)
+   Es después del partido y desde la cuenta de Juan Pablo (y la de Mauricio).
+   Antes salía en la hoja digital. El servidor es el que pone el 20-0, quita la
+   estadística y aplica las dos sanciones; aquí solo se escoge y se confirma.
+   ============================================================ */
+let SUPLANTACIONES = [];
+const SUP = { abierta: false, partido: "", equipo: "", jugador: "", capitan: "", texto: "" };
+function supPuede(){ return !STAFF || aMayusSinAcentos(STAFF.nombre) === "JUAN PABLO"; }
+function supPartidos(){
+  const ya = new Set(SUPLANTACIONES.filter(x => x.estado !== "Deshecha").map(x => [x.fecha, aMayusSinAcentos(x.local), aMayusSinAcentos(x.visit)].join("|")));
+  return RESULTADOS.filter(r => r.local && r.visit && !ya.has([String(r.fecha).slice(0, 10), aMayusSinAcentos(r.local), aMayusSinAcentos(r.visit)].join("|")))
+    .slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+}
+function supPintarBoton(){
+  const b = document.getElementById("supAbrir");
+  if(b) b.style.display = supPuede() && !TEMPORADA_VISTA ? "" : "none";
+  supPintar();
+}
+function supAlternar(){ SUP.abierta = !SUP.abierta; supPintar(); }
+function supElegir(campo, valor){
+  SUP[campo] = valor;
+  if(campo === "partido"){ SUP.equipo = SUP.jugador = SUP.capitan = ""; }
+  if(campo === "equipo"){ SUP.jugador = SUP.capitan = ""; }
+  supPintar();
+}
+function supPintar(){
+  const caja = document.getElementById("supCaja");
+  if(!caja) return;
+  caja.style.display = SUP.abierta && supPuede() ? "block" : "none";
+  if(!SUP.abierta) return;
+  const lista = supPartidos(), p = lista[Number(SUP.partido)];
+  const op = (v, t, sel) => `<option value="${escHtml(v)}"${String(sel) === String(v) ? " selected" : ""}>${escHtml(t)}</option>`;
+  const roster = SUP.equipo ? rosterDeEquipo(SUP.equipo) : [];
+  caja.innerHTML = `<div class="card" style="margin-top:14px;"><h2>Reportar suplantación</h2>
+    <p style="font-size:13px;margin:0;">Dieron en la mesa el nombre de alguien que no vino. Al reportarlo, <strong>el partido queda por default 20-0</strong> para el otro equipo y se aplican <strong>2 partidos</strong> al jugador y <strong>1</strong> al capitán.</p>
+    <div class="sup-g">
+      <label>Partido<select onchange="supElegir('partido', this.value)"><option value="">Escoge el partido</option>${lista.map((r, i) =>
+        op(i, fechaBonita(String(r.fecha).slice(0, 10)) + " · " + r.local + " " + r.ptsLocal + " - " + r.ptsVisit + " " + r.visit, SUP.partido)).join("")}</select></label>
+      <label>Equipo que lo hizo<select onchange="supElegir('equipo', this.value)"${p ? "" : " disabled"}><option value="">Escoge el equipo</option>${p ? op(p.local, p.local, SUP.equipo) + op(p.visit, p.visit, SUP.equipo) : ""}</select></label>
+      <label>Nombre que dieron<select onchange="supElegir('jugador', this.value)"${SUP.equipo ? "" : " disabled"}><option value="">Escoge al jugador</option>${roster.map(n => op(n, n, SUP.jugador)).join("")}</select></label>
+      <label>Capitán<select onchange="supElegir('capitan', this.value)"${SUP.equipo ? "" : " disabled"}><option value="">Escoge al capitán</option>${roster.map(n => op(n, n, SUP.capitan)).join("")}</select></label>
+    </div>
+    <label>¿Qué pasó y cómo se supo?<textarea rows="3" id="supTexto" style="width:100%;margin-top:4px;" oninput="SUP.texto = this.value">${escHtml(SUP.texto)}</textarea></label>
+    <div style="margin-top:12px;"><button class="save-btn" id="supBtn" onclick="supReportar()">Reportar</button></div>
+    <div class="msg" id="supMsg"></div></div>`;
+}
+async function supReportar(){
+  const m = document.getElementById("supMsg"), p = supPartidos()[Number(SUP.partido)];
+  const mal = t => { m.className = "msg err"; m.style.display = "block"; m.textContent = t; };
+  if(SUP.partido === "" || !p) return mal("Escoge el partido.");
+  if(!SUP.equipo) return mal("Escoge el equipo que lo hizo.");
+  if(!SUP.jugador) return mal("Escoge el nombre que dieron en la mesa.");
+  if(!SUP.capitan) return mal("Escoge al capitán del equipo.");
+  if(SUP.jugador === SUP.capitan) return mal("El capitán no puede ser el mismo jugador cuyo nombre dieron.");
+  if(!SUP.texto.trim()) return mal("Escribe qué pasó y cómo se supo.");
+  const gana = SUP.equipo === p.local ? p.visit : p.local;
+  if(!confirm(`Reportar suplantación de ${SUP.equipo}\n\n${p.local} ${p.ptsLocal} - ${p.ptsVisit} ${p.visit}\nqueda por default: ${gana} 20 - 0 ${SUP.equipo}\n\n· Se quita la estadística de ese partido.\n· ${gana}: todos con asistencia. ${SUP.equipo}: nadie.\n· ${SUP.jugador}: 2 partidos de sanción.\n· ${SUP.capitan} (capitán): 1 partido.\n· Les llega el correo de la sanción.\n\n¿Lo reporto?`)) return;
+  const b = document.getElementById("supBtn"); b.disabled = true; b.textContent = "Reportando…";
+  const asistencia = [p.local, p.visit].flatMap(eq => rosterDeEquipo(eq).map(n => ({ equipo: eq, jugador: n })));
+  try{
+    const d = await postAppsScript({ action: "reportarSuplantacion", clave: CONFIG.adminPassword, fecha: String(p.fecha).slice(0, 10), local: p.local, visit: p.visit,
+      categoria: CATEGORIA_POR_EQUIPO[p.local] || "", equipo: SUP.equipo, jugador: SUP.jugador, capitan: SUP.capitan, reporte: SUP.texto.trim(), asistencia });
+    if(SUP.equipo === p.local){ p.ptsLocal = 0; p.ptsVisit = 20; } else { p.ptsLocal = 20; p.ptsVisit = 0; }
+    Object.assign(SUP, { partido: "", equipo: "", jugador: "", capitan: "", texto: "" });
+    await cargarSanciones();
+    const ok = document.getElementById("supMsg");
+    if(ok){ ok.className = "msg ok"; ok.style.display = "block"; ok.textContent = "Reportado: " + d.suplantacion.marcador + "."; }
+  }catch(e){ b.disabled = false; b.textContent = "Reportar"; mal("No se reportó: " + e.message); }
+}
+/* Solo Mauricio: enterado, o deshacer (regresa el partido como estaba). */
+async function supResolver(id, que){
+  const x = SUPLANTACIONES.find(y => y.id === id);
+  if(!x) return;
+  if(que === "deshacer" && !confirm(`Deshacer la suplantación de ${x.equipo} (${x.local} vs ${x.visit}).\n\nRegresan el marcador, la estadística y la asistencia como estaban, y se borran las dos sanciones. El correo que ya les llegó no se puede retirar.\n\n¿Lo deshago?`)) return;
+  try{
+    const d = await postAppsScript({ action: "resolverSuplantacion", clave: CONFIG.adminPassword, id, que });
+    x.estado = d.suplantacion.estado;
+    if(que === "deshacer") await initData();
+  }catch(e){ alert("No se pudo: " + e.message); }
+}
+
 async function cargarSanciones(){
   const caja = document.getElementById("scLista");
   if(!caja) return;
@@ -10442,7 +10461,9 @@ async function cargarSanciones(){
   try{
     const d = await postAppsScript({ action: "leerSanciones", clave: CONFIG.adminPassword });
     SANCIONES = d.sanciones || [];
+    SUPLANTACIONES = d.suplantaciones || [];
     renderSanciones();
+    supPintarBoton();
   }catch(e){
     caja.innerHTML = '<div class="empty-state" style="color:#F37228;">No se pudieron cargar: ' + e.message + '</div>';
   }
@@ -11690,6 +11711,21 @@ function jsAttr(t){
   return escHtml(String(t == null ? "" : t).replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
 }
 
+/* Ya no hay código de equipo: lo que le sirve a quien pregunta es el link
+   (Mauricio, 1 dic 2026). Se abre, o se copia para pegarlo en WhatsApp. */
+function linkDeEquipo(codigo){ return "https://www.laligadebasquet.com/?view=equipo&codigo=" + encodeURIComponent(codigo); }
+function linkDeEquipoHTML(codigo){
+  const c = String(codigo || "").trim();
+  if(!c) return "—";
+  return `<button class="mini-btn" onclick="copiarLinkDeEquipo(this, '${jsAttr(c)}')">Copiar link</button>
+    <a class="mini-btn" style="text-decoration:none;" href="${escHtml(linkDeEquipo(c))}" target="_blank" rel="noopener">Abrir</a>`;
+}
+async function copiarLinkDeEquipo(btn, codigo){
+  const link = linkDeEquipo(codigo);
+  try{ await navigator.clipboard.writeText(link); btn.textContent = "Copiado"; setTimeout(() => { btn.textContent = "Copiar link"; }, 1500); }
+  catch(e){ prompt("Copia el link:", link); }
+}
+
 function renderInscripciones(){
   if(TORNEO_3X3_EN_ADMIN) document.getElementById("t3AdminCard").style.display = "";
   if(TORNEO_3X3_EN_ADMIN && !T3A_PEDIDO) cargar3x3Admin(false);
@@ -11710,7 +11746,7 @@ function renderInscripciones(){
   } else {
     let html = `<tr>
       <th>Fecha</th><th>Equipo</th><th>Categoría</th>
-      <th>Capitán / Sub-capitán</th><th>Código</th><th>Menores</th><th>Estatus</th><th>Acción</th>
+      <th>Capitán / Sub-capitán</th><th>Link del equipo</th><th>Menores</th><th>Estatus</th><th>Acción</th>
     </tr>`;
     lista.forEach(i=>{
       const esPend = i.estatus === "Pendiente";
@@ -11730,7 +11766,7 @@ function renderInscripciones(){
         <td><strong>${escHtml(i.equipo)}</strong></td>
         <td>${escHtml(i.categoria || "")}</td>
         <td>${escHtml(i.capSub || "")}</td>
-        <td style="font-weight:700;letter-spacing:1px;">${escHtml(i.codigo || "—")}</td>
+        <td>${linkDeEquipoHTML(i.codigo)}</td>
         <td style="color:${colorMenores};font-weight:700;">${i.menores === "Sí" ? "⚠️ Sí" : "No"}</td>
         <td style="color:${color};font-weight:700;">${i.estatus}</td>
         <td>${acciones}</td>
@@ -11973,7 +12009,7 @@ function renderEquiposPorCategoria(){
 
   let html = `<tr>
     <th>#</th><th>Equipo</th><th>Categoría</th><th>Capitán / Sub-capitán</th>
-    <th>Jugadores</th><th>Código</th><th>Menores</th><th>Estatus</th>
+    <th>Jugadores</th><th>Link del equipo</th><th>Menores</th><th>Estatus</th>
   </tr>`;
   lista.forEach((i, n)=>{
     const color = i.estatus === "Aprobado" ? "#2E7D32"
@@ -11988,7 +12024,7 @@ function renderEquiposPorCategoria(){
       <td onclick="event.stopPropagation();">${selectorCategoriaEquipo(i.equipo, i.categoria)}</td>
       <td>${i.capSub || "—"}</td>
       <td style="font-weight:800;color:${colorJug};">${i.jugadores}</td>
-      <td style="font-weight:700;letter-spacing:1px;">${i.codigo || "—"}</td>
+      <td onclick="event.stopPropagation();">${linkDeEquipoHTML(i.codigo)}</td>
       <td style="color:${i.menores === "Sí" ? "#B26A00" : "#5A5A5A"};font-weight:700;">${i.menores === "Sí" ? "⚠️ Sí" : "No"}</td>
       <td style="color:${color};font-weight:700;">${i.estatus}</td>
     </tr>`;
@@ -13043,14 +13079,14 @@ async function renderPruebas(forzarRecarga){
   if(insc.length === 0){
     tablaInsc.innerHTML = '<tr><td class="empty-state">Todavía no hay ningún equipo inscrito como "Prueba".</td></tr>';
   } else {
-    let html = `<tr><th>Fecha</th><th>Equipo</th><th>Categoría</th><th>Capitán / Sub-capitán</th><th>Código</th><th>Estatus</th></tr>`;
+    let html = `<tr><th>Fecha</th><th>Equipo</th><th>Categoría</th><th>Capitán / Sub-capitán</th><th>Link del equipo</th><th>Estatus</th></tr>`;
     insc.forEach(i=>{
       html += `<tr>
         <td>${escHtml(i["Timestamp"] || "")}</td>
         <td><strong>${escHtml(i["Nombre del Equipo"] || "")}</strong></td>
         <td>${escHtml(i["Categoría"] || "")}</td>
         <td>${escHtml(i["Capitán / Sub-capitán"] || "")}</td>
-        <td style="font-weight:700;letter-spacing:1px;">${i["Código"] || "—"}</td>
+        <td>${linkDeEquipoHTML(i["Código"])}</td>
         <td>${i["Estatus"] || "Pendiente"}</td>
       </tr>`;
     });
@@ -14626,6 +14662,6 @@ async function pdfCompartir(i){
   }
 }
 </script>
-<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=4"><\/script>');</script>
+<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=6"><\/script>');</script>
 </body>
 </html>

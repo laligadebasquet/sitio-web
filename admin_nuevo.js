@@ -51,6 +51,7 @@ function armar(){
       <div class="nvM"><img src="logo-liga-800.png" alt=""><span>La Liga de Basquet<small id="nvRol">ADMIN</small></span></div>
       <div class="nvQ" id="nvQ"><input id="nvBusca" placeholder="Busca un equipo, jugador o pantalla" autocomplete="off" aria-label="Buscar"><div class="nvR" id="nvR"></div></div>
       <select id="nvTemp" aria-label="Temporada" style="display:none"></select>
+      <button class="nvAct" id="nvAct">Actualizar</button>
     </div>
     <div class="nvS" id="nvS"></div>
     <div class="nvPas" id="nvPas"></div>
@@ -58,6 +59,7 @@ function armar(){
   document.querySelector("header.topbar").after(nv);
   const ab = document.createElement("nav"); ab.id = "nvAb"; document.body.appendChild(ab);
   const p = document.createElement("div"); p.className = "nvP"; p.id = "nvP"; p.innerHTML = '<div id="nvPC"></div>'; document.body.appendChild(p);
+  el("nvAct").onclick = actualizar;
   el("nvTemp").onchange = () => cambiarTemporada(el("nvTemp").value);
   el("nvBusca").addEventListener("input", buscar);
   document.addEventListener("click", clic);
@@ -65,6 +67,28 @@ function armar(){
   new MutationObserver(pintar).observe(document.querySelector("nav.tabs"), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style"] });
   // Las sub-pestañas de Pagos ahora son del menú.
   const st = el("stPagosEquipos"); if(st) (st.closest(".card") || st.parentElement).style.display = "none";
+}
+/* Actualizar sin recargar: al darle refresh al navegador se pierde la clave y
+   hay que volver a escribirla (Mauricio, 1 dic 2026). Trae otra vez todo y
+   vuelve a abrir la pantalla en la que estaba. */
+let actualizando = false;
+async function actualizar(){
+  if(actualizando) return;
+  const b = el("nvAct");
+  /* A media captura no se cambian las listas de jugadores: para eso está
+     "Refrescar rosters" dentro de la hoja. */
+  if(HD && !HD.cerrado && hdYaInicio()){ alert("Hay un partido abierto en la hoja digital. Ciérralo antes de actualizar, o usa Refrescar rosters ahí mismo."); return; }
+  actualizando = true; b.disabled = true; b.textContent = "Actualizando…";
+  const vista = vistaActual();
+  try{
+    REPROGRAMACIONES = null; GASTOS = []; HOY.pedido = false; _reintentosAuto = 0;
+    await initData();
+    await cargarHoy();
+    if(vista !== "hoy" && vista !== "cedulas") ir(vista, subPagos);
+    b.textContent = ERRORES_CARGA.length ? "Faltó algo, reintentar" : "Actualizado " + new Date().toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
+  }catch(_){ b.textContent = "No se pudo, reintentar"; }
+  actualizando = false; b.disabled = false;
+  if(/^Actualizado/.test(b.textContent)) setTimeout(() => { if(!actualizando) b.textContent = "Actualizar"; }, 8000);
 }
 function pintar(){
   const vista = vistaActual(), ss = secciones();
@@ -82,7 +106,7 @@ function pintar(){
   el("nvQ").style.display = STAFF ? "none" : "";
 }
 function porPantalla(x){
-  const de = { links: ["video", "puntos"], sanciones: ["sancion", "dictamen"], minuta: ["minuta"], efectivo: ["casacas"] };
+  const de = { links: ["video", "puntos"], sanciones: ["sancion", "dictamen", "suplantacion"], minuta: ["minuta"], efectivo: ["casacas"] };
   if(x[2] === "jp") return PEND.filter(p => p.tipo === "pago").length;
   return PEND.filter(p => (de[x[0]] || []).indexOf(p.tipo) > -1).length;
 }
@@ -114,6 +138,8 @@ function pendientes(){
   }
   if(listo && puede("minuta") && HOY.minutas) mnPartidos().filter(p => !p.minuta && !porDefault(p)).forEach(p =>
     salida.push({ tipo: "minuta", et: "Minuta", t: p.local + " vs " + p.visit, d: fecha(p.fecha) + " · no tiene minuta", b: ["Ver", "minuta"] }));
+  if(!STAFF && listo) SUPLANTACIONES.filter(x => x.estado === "Aplicada").forEach(x =>
+    salida.push({ tipo: "suplantacion", et: "Suplantación", t: x.equipo + " · " + x.local + " vs " + x.visit, d: "la reportó " + x.reporto + ": " + x.jugador + " (2) y " + x.capitan + " (1) · quedó por default", sup: x.id }));
   if(!STAFF && listo){
     PAGOS_JP.filter(p => String(p["Estado"]).trim() === "Pendiente").forEach(p =>
       salida.push({ tipo: "pago", et: "Pago", t: p["Equipo"] + " · " + pesos(p["Monto"]), d: "capturó " + (p["Capturó"] || ""), pago: p.__fila }));
@@ -131,7 +157,7 @@ function pintarHoy(){
   PEND = pendientes();
   // Los badges viejos cuentan igual: los usan otras pantallas.
   const n = t => PEND.filter(p => t.indexOf(p.tipo) > -1).length;
-  ponerBadge("badge-links", n(["video", "puntos"])); ponerBadge("badge-sanciones", n(["sancion", "dictamen"]));
+  ponerBadge("badge-links", n(["video", "puntos"])); ponerBadge("badge-sanciones", n(["sancion", "dictamen", "suplantacion"]));
   ponerBadge("badge-pagos", n(["pago"])); ponerBadge("badge-efectivo", n(["casacas"]));
   // Las mismas tarjetas viven en Videos y puntos: dos con el mismo id se pisarían.
   if(ABIERTO && el("linksLista")) el("linksLista").innerHTML = "";
@@ -139,6 +165,7 @@ function pintarHoy(){
   const deHoy = MATCHES.filter(m => String(m.fecha).slice(0, 10) === hoy).sort((a, b) => String(a.hora).localeCompare(String(b.hora)));
   const fila = p => `<div class="nvF"><span class="nvTipo">${e(p.et)}</span><div class="x"><b>${e(p.t)}</b><small>${e(p.d)}</small></div>` +
     (p.pago !== undefined ? `<button class="nvB" data-pago="${p.pago}" data-que="rechazar">Rechazar</button><button class="nvB p" data-pago="${p.pago}" data-que="aprobar">Aprobar</button>`
+      : p.sup !== undefined ? `<button class="nvB" data-sup="${e(p.sup)}" data-que="deshacer">Deshacer</button><button class="nvB p" data-sup="${e(p.sup)}" data-que="enterado">Enterado</button>`
       : p.casaca !== undefined ? `<button class="nvB p" data-casaca="${e(p.casaca)}">Ya llegó</button>`
       : p.abre ? `<button class="nvB p" data-abre="${p.id}">${ABIERTO === p.id ? "Cerrar" : p.b[0]}</button>`
       : `<button class="nvB p" data-nv="${p.b[1]}">${p.b[0]}</button>`) + "</div>" +
@@ -212,6 +239,7 @@ async function clic(ev){
   if(x = c("[data-nv]")){ cerrar(); el("nvR").classList.remove("ab"); el("nvBusca").value = ""; return ir(x.dataset.nv, x.dataset.sub); }
   if(x = c("[data-abre]")){ ABIERTO = ABIERTO === x.dataset.abre ? "" : x.dataset.abre; return pintarHoy(); }
   if(x = c("[data-pago]")){ await resolverPagoJP(Number(x.dataset.pago), x.dataset.que); return pintarHoy(); }
+  if(x = c("[data-sup]")){ await supResolver(x.dataset.sup, x.dataset.que); return pintarHoy(); }
   if(x = c("[data-casaca]")){ await efConfirmar(x.dataset.casaca); return pintarHoy(); }
 }
 
@@ -247,5 +275,5 @@ pintarTemporada = function(){
    nuevo; el título de cada pestaña vieja se queda. */
 armar();
 pintar();
-window.NV = { pendientes, pintarHoy, secciones, ficha, ir };
+window.NV = { actualizar, pendientes, pintarHoy, secciones, ficha, ir };
 })();
