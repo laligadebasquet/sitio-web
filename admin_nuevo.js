@@ -63,6 +63,7 @@ function armar(){
   el("nvTemp").onchange = () => cambiarTemporada(el("nvTemp").value);
   el("nvBusca").addEventListener("input", buscar);
   document.addEventListener("click", clic);
+  document.addEventListener("change", ev => { const s = ev.target.closest && ev.target.closest("[data-cambia]"); if(s) cambiarDeEquipo(s); });
   document.addEventListener("keydown", ev => { if(ev.key === "Escape"){ cerrar(); el("nvR").classList.remove("ab"); } });
   new MutationObserver(pintar).observe(document.querySelector("nav.tabs"), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style"] });
   // Las sub-pestañas de Pagos ahora son del menú.
@@ -224,8 +225,40 @@ function ficha(eq){
     ${prox ? `<p class="nvSub" style="margin:0">Siguiente partido: <b>${e(fecha(prox.fecha))} ${e(horaCorta(prox.hora))}</b> vs ${e(prox.local === eq ? prox.visit : prox.local)}</p>` : ""}
     <h2>Contacto</h2><ul>${caps || "<li>Sin datos.</li>"}</ul>
     <h2>Pagos</h2><ul>${pagos.map(p => `<li><span>${e(p.fecha)} <small>${e(p.metodoPago || "")}</small></span><b>${pesos(montoDePago(p.monto))}</b></li>`).join("") || "<li>Todavía no hay pagos.</li>"}</ul>
-    <h2>Jugadores</h2><ul>${(ROSTERS[eq] || []).map(j => `<li>${e(j)}</li>`).join("") || "<li>Todavía no hay jugadores.</li>"}</ul>`;
+    <h2>Jugadores</h2><ul>${(ROSTERS[eq] || []).map(j => jugadorDeFicha(eq, j)).join("") || "<li>Todavía no hay jugadores.</li>"}</ul>`;
   el("nvP").classList.add("ab");
+}
+/* Cada jugador en la ficha: su trayectoria y el cambio de equipo (Mauricio,
+   7 dic 2026). Ya no se puede inscribir en dos equipos; si pide cambiarse
+   por WhatsApp, aquí se hace y queda anotado en "Cambios de Equipo". */
+function jugadorDeFicha(eq, j){
+  const tray = TRAYECTORIAS[eq + "|" + j] || [];
+  const otros = EQUIPOS.filter(x => x !== eq).sort();
+  return `<li style="display:block"><b>${e(j)}</b>${tray.map(l => `<br><small>${e(l)}</small>`).join("")}
+    <br><select class="nvB" data-cambia="${e(j)}" data-de="${e(eq)}" style="margin-top:6px;padding:6px 8px" aria-label="Cambiar de equipo a ${e(j)}">
+      <option value="">Cambiar de equipo…</option>${otros.map(x => `<option>${e(x)}</option>`).join("")}</select></li>`;
+}
+async function cambiarDeEquipo(sel){
+  const a = sel.value, j = sel.dataset.cambia, de = sel.dataset.de;
+  if(!a) return;
+  if(!confirm(`¿Pasar a ${j} de ${de} a ${a}? Queda anotado en su trayectoria.`)){ sel.value = ""; return; }
+  sel.disabled = true;
+  try{
+    await moverJugadorDeEquipo(de, j, a);
+    ROSTERS[de] = (ROSTERS[de] || []).filter(x => x !== j);
+    (ROSTERS[a] = ROSTERS[a] || []).push(j);
+    const hoy = new Date(), corto = hoy.getDate() + " " + ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][hoy.getMonth()];
+    const antes = TRAYECTORIAS[de + "|" + j] || [];
+    delete TRAYECTORIAS[de + "|" + j];
+    const actual = (TEMPORADAS && TEMPORADAS.actual) || "";
+    TRAYECTORIAS[a + "|" + j] = antes.length && antes[0].indexOf(actual) === 0
+      ? [antes[0] + " → " + a + " (" + corto + ")"].concat(antes.slice(1))
+      : [actual + " · " + de + " → " + a + " (" + corto + ")"].concat(antes);
+    ficha(de);
+  }catch(err){
+    alert("No se pudo: " + (err && err.message ? err.message : err));
+    sel.disabled = false; sel.value = "";
+  }
 }
 function cerrar(){ el("nvP").classList.remove("ab"); }
 

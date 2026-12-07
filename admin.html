@@ -1787,7 +1787,7 @@
 const ADMIN_NUEVO = new URLSearchParams(location.search).get("nuevo") !== "0";
 if(ADMIN_NUEVO){
   document.body.classList.add("nuevo");
-  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=7">');
+  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=8">');
 }
 </script>
 
@@ -4121,10 +4121,13 @@ function mapRolCsv(rows){
 
 function mapIntegrantesCsv(rows){
   const rosters = {};
+  TRAYECTORIAS = {};
   rows.filter(r=>r["Nombre Completo"]).forEach(r=>{
     const equipo = nombreEquipo(r["Equipo"]);
     if(!rosters[equipo]) rosters[equipo] = [];
-    rosters[equipo].push(nombreJugador(r["Nombre Completo"], r["Apellido"]));
+    const nom = nombreJugador(r["Nombre Completo"], r["Apellido"]);
+    rosters[equipo].push(nom);
+    if(Array.isArray(r["Trayectoria"]) && r["Trayectoria"].length) TRAYECTORIAS[equipo + "|" + nom] = r["Trayectoria"];
   });
   return rosters;
 }
@@ -4174,6 +4177,14 @@ let INSCRIPCIONES_CARGADAS = false;
 /* Altas de jugadores con su fecha. Va aparte de ROSTERS porque ROSTERS
    guarda nombres como texto plano y varias pantallas dependen de eso. */
 let ALTAS_JUGADORES = [];
+/* "EQUIPO|NOMBRE" -> líneas de su trayectoria (temporadas y cambios de
+   equipo), para la ficha del equipo (7 dic 2026). La arma el servidor. */
+let TRAYECTORIAS = {};
+/* El cambio de equipo que pide el jugador por WhatsApp. Aquí y no en
+   admin_nuevo.js: lo que escribe al servidor vive en este archivo. */
+function moverJugadorDeEquipo(de, nombre, a){
+  return postAppsScript({ action: "cambiarJugadorDeEquipo", clave: CONFIG.adminPassword, equipo: de, nombre, equipoNuevo: a });
+}
 /* Qué cosas no se pudieron cargar en el último intento (para avisar). */
 let ERRORES_CARGA = [];
 /* true mientras initData() está trabajando. Con los reintentos, una carga
@@ -14674,7 +14685,7 @@ async function pdfCompartir(i){
   }
 }
 </script>
-<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=7"><\/script>');</script>
+<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=8"><\/script>');</script>
 <!-- Reloj de juego y tablero fisico para la hoja digital (2 dic 2026). Solo
      actua si la mesa elige "Con reloj y tablero"; sin eso la hoja queda igual. -->
 <script src="hoja_tablero.js?v=1"></script>
