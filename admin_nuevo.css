@@ -208,8 +208,8 @@ body.nuevo:not(.vista-hoja) [style*="color:#eee"]:not([style*="-color:#eee"]){co
 body.nuevo:not(.vista-hoja) [style*="color:#ffb3b3"]:not([style*="-color:#ffb3b3"]){color:#9c0d0d !important}
 body.nuevo:not(.vista-hoja) [style*="color:#F3A128"]:not([style*="-color:#F3A128"]){color:#9c620d !important}
 body.nuevo:not(.vista-hoja) [style*="color:#FF4D5E"]:not([style*="-color:#FF4D5E"]){color:#9c0d1a !important}
-body.nuevo:not(.vista-hoja) [style*="color:#4caf74"]:not([style*="-color:#4caf74"]){color:#33754e !important}
 body.nuevo:not(.vista-hoja) [style*="color:#e2544a"]:not([style*="-color:#e2544a"]){color:#911f17 !important}
+body.nuevo:not(.vista-hoja) [style*="color:#4caf74"]:not([style*="-color:#4caf74"]){color:#33754e !important}
 body.nuevo:not(.vista-hoja) [style*="color:#3fb950"]:not([style*="-color:#3fb950"]){color:#2b7e36 !important}
 body.nuevo:not(.vista-hoja) [style*="color:#f85149"]:not([style*="-color:#f85149"]){color:#9c130d !important}
 body.nuevo:not(.vista-hoja) [style*="color:#ccc"]:not([style*="-color:#ccc"]){color:#111111 !important}
@@ -256,6 +256,9 @@ body.vista-hoja .nvT,body.vista-hoja .nvC{display:none}
 #nv :focus-visible,#nvAb :focus-visible,.nvP :focus-visible{outline:2px solid var(--n-naranja);outline-offset:2px}
 .nvT{display:flex;align-items:center;gap:16px;padding:10px 40px}
 .nvM{display:flex;align-items:center;gap:12px;font-family:'Montserrat',sans-serif;font-weight:900;font-size:19px;text-transform:uppercase;white-space:nowrap;line-height:1.15}
+/* Selector de liga junto al logo (tres ligas, 8 dic 2026): el encabezado
+   viejo, donde nació, aquí va escondido. */
+#nv .selector-liga{margin:0;flex-wrap:nowrap;gap:4px}#nv button.liga-btn{border:1px solid #d9c6b8;border-radius:999px;color:#5b4a3f;background:#fff;padding:6px 12px;font-size:12px;font-weight:700;white-space:nowrap}#nv button.liga-btn.activa{background:#B4480C;border-color:#B4480C;color:#fff}#nv .liga-fija{color:#B4480C;font-size:12px;font-weight:800}
 .nvM img{width:44px;height:44px}.nvM small{display:block;font-family:'Inter',sans-serif;font-weight:700;font-size:11px;letter-spacing:1.5px;color:#B4480C}
 .nvQ{position:relative;margin-left:auto;width:320px}
 .nvQ input{width:100%;border:0;background:var(--n-niebla);color:#111;border-radius:24px;padding:10px 16px;font:inherit;font-size:15px}

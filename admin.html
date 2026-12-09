@@ -46,6 +46,13 @@
   }
   .topbar-inner h1 .accent-dot{color:var(--accent);}
   .topbar-inner span{font-size:11px; color:var(--text-soft); font-weight:600; letter-spacing:.08em;}
+  /* Selector de liga (8 dic 2026): Gante / Jaguares adultos / La Copa de Basquet. */
+  .selector-liga{display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 2px;}
+  .selector-liga[hidden]{display:none;}
+  .liga-btn{background:transparent; border:1px solid var(--text-soft); color:var(--text-soft); border-radius:999px;
+    padding:6px 14px; font-size:12px; font-weight:800; letter-spacing:.04em; cursor:pointer;}
+  .liga-btn.activa{background:var(--accent); border-color:var(--accent); color:#111;}
+  .liga-fija{font-size:12px; font-weight:800; color:var(--accent); letter-spacing:.06em; text-transform:uppercase;}
   nav.tabs{
     max-width:820px; margin:20px auto 0 auto; display:flex; gap:8px;
     padding-bottom:16px;
@@ -1223,6 +1230,10 @@
   .gasto-alta input:focus{border-color:var(--accent); outline:none;}
   .gasto-alta input#gastoConcepto{flex:1; min-width:180px;}
   .gasto-alta input#gastoMonto{width:120px;}
+  .gasto-compartido{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-soft); font-weight:700;}
+  .gasto-compartido[hidden]{display:none;}
+  .gasto-etiqueta{display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:10px;
+    font-weight:800; letter-spacing:.04em; background:rgba(243,114,40,.15); color:var(--accent);}
   .fin-cuota{
     width:110px;padding:6px 8px;background:#000;border:1px solid #444;
     border-radius:6px;color:#fff;font-size:13px;font-weight:700;text-align:right;
@@ -1787,14 +1798,14 @@
 const ADMIN_NUEVO = new URLSearchParams(location.search).get("nuevo") !== "0";
 if(ADMIN_NUEVO){
   document.body.classList.add("nuevo");
-  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=8">');
+  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=9">');
 }
 </script>
 
 <div class="lock-overlay" id="lockOverlay">
   <div class="lock-box">
     <h2>🔒 Acceso de administrador</h2>
-    <p>Esta sección es solo para quien organiza la liga.</p>
+    <p>Esta sección es solo para quien organiza <span data-marca="la">la liga</span>.</p>
     <input type="password" id="lockInput" placeholder="Código de acceso" autocomplete="off">
     <button id="lockBoton" onclick="intentarAcceso()">Entrar</button>
     <div class="lock-error" id="lockError">Código incorrecto, intenta de nuevo.</div>
@@ -1804,6 +1815,8 @@ if(ADMIN_NUEVO){
 <header class="topbar">
   <div class="topbar-inner">
     <h1>ADMIN<span class="accent-dot">.</span>LIGA</h1>
+    <!-- Selector de liga (8 dic 2026): escondido mientras solo exista el Gante. -->
+    <div id="selectorLiga" class="selector-liga" hidden></div>
     <span>Armar el rol de partidos · capturar resultado y asistencia</span>
   </div>
   <!-- En la computadora el menú es una columna fija a la izquierda, por
@@ -2211,6 +2224,12 @@ if(ADMIN_NUEVO){
         <h3 style="margin:0 0 10px 0;">Entra y sale</h3>
         <div id="finResumen"></div>
       </div>
+      <!-- Las tres ligas (8 dic 2026): solo sale en el Gante y cuando ya hay
+           otra liga dada de alta. Ver renderFinanzasTres. -->
+      <div class="card" id="finTresCaja" hidden>
+        <h3 style="margin:0 0 4px 0;">Las tres ligas</h3>
+        <div id="finTres"></div>
+      </div>
       <div class="card">
         <h3 style="margin:0 0 4px 0;">Gastos variables e inversión</h3>
         <div class="empty-state" style="text-align:left; padding:0 0 12px 0;">
@@ -2221,6 +2240,11 @@ if(ADMIN_NUEVO){
           <input id="gastoFecha" type="date">
           <input id="gastoConcepto" type="text" placeholder="En qué se gastó" maxlength="80">
           <input id="gastoMonto" type="number" min="1" step="1" placeholder="Monto">
+          <!-- Compartido (8 dic 2026): lo que sirve a las tres ligas se apunta
+               aquí, en el Gante, y Finanzas lo reparte por partidos. -->
+          <label class="gasto-compartido" id="gastoCompartidoCaja" title="Sirve a las tres ligas (camisas de árbitro, imprevistos, jefe de árbitros)">
+            <input id="gastoCompartido" type="checkbox"> Compartido
+          </label>
           <button class="mini-btn" id="gastoAgregar" onclick="agregarGasto()">+ Agregar</button>
         </div>
         <div id="gastoMsg" style="font-size:12px;color:#888;margin-top:8px;min-height:16px;"></div>
@@ -2484,7 +2508,7 @@ if(ADMIN_NUEVO){
       <h2>Encuesta de fin de temporada</h2>
       <p style="color:var(--text-soft);font-size:13px;margin:0 0 14px;">
         Anónima: no guarda nombre, equipo ni hora. El link para mandar es
-        <b style="color:var(--text);">laligadebasquet.com/?view=encuesta</b>
+        <b style="color:var(--text);"><span data-marca="sitio">laligadebasquet.com</span>/?view=encuesta</b>
       </p>
       <div id="encResumen"></div>
       <button class="mini-btn" onclick="encCargar()" style="margin-top:12px;">↻ Actualizar</button>
@@ -2711,7 +2735,7 @@ if(ADMIN_NUEVO){
       <div class="empty-state" style="text-align:left;padding:0 0 14px 0;">
         Esta es la <strong>única</strong> lista. Lo que se escriba aquí sale en los
         cupones de la cédula por correo <em>y</em> en la sección de patrocinadores
-        de laligadebasquet.com. Un beneficio se escribe una vez y queda igual en
+        de <span data-marca="sitio">laligadebasquet.com</span>. Un beneficio se escribe una vez y queda igual en
         los dos lados.
         <br><br>
         Los <strong>logos no se editan aquí</strong>: son imágenes que viven en la
@@ -3005,6 +3029,131 @@ const CONFIG = {
 };
 
 /* ============================================================
+   TRES LIGAS, UN ADMIN (Mauricio, 8 dic 2026)
+
+   Desde enero 2027 son tres ligas: la del Gante (4 categorías), la amateur
+   de Jaguares y la de prepas en Jaguares (2 categorías cada una). Mauricio
+   es el admin de las tres; el staff, en cambio, es de una sola (el
+   coordinador del Gante no es el de Jaguares).
+
+   Cada liga tiene su propio Sheet y su propia copia del Apps Script, con
+   sus propias claves de staff y sus propios recordatorios. Por qué copias
+   y no una sola: así un error en una liga no tumba a las otras, y todo lo
+   que vive en las Propiedades del script (staff, finanzas, temporadas,
+   inscripciones abiertas) queda separado sin tocar el código del Gante.
+
+   Este Admin es el mismo para las tres: escoger la liga solo cambia
+   CONFIG (a qué Apps Script habla, sus categorías, su sede) antes de que
+   lo use nadie. La liga se escoge con ?liga= en la dirección (así entra el
+   staff de Jaguares: staff.html?liga=jaguares) o, en la compu de
+   Mauricio, se recuerda la última que abrió.
+
+   Una liga sin appsScriptUrl todavía no existe: no sale en el selector y
+   si alguien la pide se abre el Gante. Mientras solo esté el Gante, el
+   selector ni se ve y todo queda exactamente como antes.
+   ============================================================ */
+const LIGAS = {
+  /* En el selector Mauricio escoge "La Liga o La Copa" (9 dic 2026). */
+  gante:    { nombre: "La Liga de Basquet" },
+  jaguares: { nombre: "Jaguares adultos", appsScriptUrl: "",
+              categorias: ["Varonil", "Femenil"], sedes: ["Academia Jaguares"],
+              clubNombre: "Academia Jaguares", clubSubtitulo: "Monterrey",
+              ligaNombreCedula: "La Liga de Basquet, Amateur",
+              marca: { lugar: "Academia Jaguares" } },
+  /* Prepas se llama "La Copa de Basquet" (Mauricio, 8 dic 2026): son 4 copas
+     de fin de semana, no una liga; "La Liga de Basquet" es la de 3 al año.
+     La llave sigue siendo "prepas" para no mover lo guardado ni los links. */
+  /* Backend de la copa listo el 9 dic 2026: su propio Sheet y su copia del
+     Apps Script (LaCopaDeBasquet/backend), con la misma ADMIN_CLAVE. */
+  prepas:   { nombre: "La Copa de Basquet",
+              appsScriptUrl: "https://script.google.com/macros/s/AKfycbwJj0Fxk3F0aUHW4wMB2ltxV0dW7KtIioNYxLDgD2inUoS0ahvrGrfCLOkzp3YkSx3r/exec",
+              categorias: ["Varonil", "Femenil"], sedes: ["Academia Jaguares"],
+              clubNombre: "Academia Jaguares", clubSubtitulo: "Monterrey",
+              ligaNombreCedula: "La Copa de Basquet",
+              marca: { palabra: "Copa", nombre: "La Copa de Basquet", sitio: "lacopadebasquet.com",
+                       logo: "https://lacopadebasquet.com/logo.png", lugar: "Academia Jaguares",
+                       hashtag: "#LaCopaDeBasquet" } },
+};
+const LIGA_GUARDADA = "ligaAdmin_v1";
+const LIGA_PASE = "ligaPase_v1";
+function ligaDisponible(id){ return id === "gante" || !!(LIGAS[id] && LIGAS[id].appsScriptUrl); }
+function ligasDisponibles(){ return Object.keys(LIGAS).filter(ligaDisponible); }
+const LIGA_ACTUAL = (function(){
+  const q = new URLSearchParams(location.search);
+  let pedida = q.get("liga");
+  // El staff solo por su link: en una tablet compartida no debe heredar la
+  // última liga que abrió Mauricio.
+  if(!pedida && q.get("portal") !== "staff"){ try{ pedida = localStorage.getItem(LIGA_GUARDADA); }catch(e){} }
+  pedida = String(pedida || "").toLowerCase();
+  return ligaDisponible(pedida) ? pedida : "gante";
+})();
+// Lo de la liga encima de lo de siempre: lo que no cambia (árbitros, mesa,
+// correo de reportes) se queda igual que en el Gante.
+Object.keys(LIGAS[LIGA_ACTUAL]).forEach(k => { if(k !== "nombre" && k !== "marca") CONFIG[k] = LIGAS[LIGA_ACTUAL][k]; });
+
+/* LO QUE SE LEE EN PANTALLA (Mauricio, 9 dic 2026): "todo lo de la copa no
+   puede decir liga". Con la Copa abierta, el encabezado, la pestaña del
+   navegador, los links de equipo, el rol en imagen y PDF y los avisos dicen
+   Copa y lacopadebasquet.com. Lo que no se escriba en la liga sale de los
+   valores del Gante, que son los de siempre. */
+const MARCA = Object.assign({
+  palabra: "Liga", nombre: "La Liga de Basquet", sitio: "laligadebasquet.com",
+  logo: "logo-liga-800.png", lugar: "Gante San Pedro", hashtag: "#LaLigaDeBasquet"
+}, LIGAS[LIGA_ACTUAL].marca || {});
+// "la liga" / "la copa" dentro de una frase.
+function laMarca(){ return "la " + MARCA.palabra.toLowerCase(); }
+/* El HTML fijo (candado, encuesta, patrocinadores) trae los textos del Gante;
+   aquí se cambian para las demás. Con el Gante no se toca nada. */
+function ponerMarca(){
+  if(LIGA_ACTUAL === "gante") return;
+  document.title = "Admin | " + MARCA.nombre;
+  const h1 = document.querySelector(".topbar-inner h1");
+  if(h1) h1.innerHTML = 'ADMIN<span class="accent-dot">.</span>' + MARCA.palabra.toUpperCase();
+  document.querySelectorAll("[data-marca]").forEach(n => {
+    const k = n.getAttribute("data-marca");
+    n.textContent = k === "la" ? laMarca() : MARCA[k];
+  });
+}
+
+/* Lo que el Admin guarda en el navegador (la copia de los datos, el respaldo
+   de la hoja digital, Finanzas) va por liga. Si no, al cambiar a Jaguares
+   saldría por un momento la copia del Gante, y un respaldo de la hoja
+   digital de un partido de prepas podría recuperarse en uno del Gante.
+   El Gante conserva sus llaves de siempre para no perder lo ya guardado. */
+function claveDeLiga(k){ return LIGA_ACTUAL === "gante" ? k : k + "@" + LIGA_ACTUAL; }
+
+function cambiarLiga(id){
+  if(!ligaDisponible(id) || id === LIGA_ACTUAL) return;
+  try{ localStorage.setItem(LIGA_GUARDADA, id); }catch(e){}
+  /* Cambiar de liga recarga la página y la clave vive solo en memoria: sin
+     esto Mauricio tendría que escribirla cada vez que brinca de Gante a
+     Jaguares (es la misma ADMIN_CLAVE en las tres). Va en sessionStorage,
+     que no sale de esta pestaña, y se borra en cuanto se lee. El staff no:
+     su clave es de una sola liga. */
+  try{ if(!PORTAL_STAFF && CONFIG.adminPassword) sessionStorage.setItem(LIGA_PASE, CONFIG.adminPassword); }catch(e){}
+  const u = new URL(location.href);
+  u.searchParams.set("liga", id);
+  location.href = u.toString();
+}
+
+function pintarSelectorLiga(){
+  const caja = document.getElementById("selectorLiga");
+  if(!caja) return;
+  const ids = ligasDisponibles();
+  // El staff es de una sola liga: solo se le dice cuál, sin botones. Y con
+  // una sola liga no hay nada que escoger.
+  if(ids.length < 2 || PORTAL_STAFF){
+    caja.hidden = LIGA_ACTUAL === "gante";
+    caja.innerHTML = caja.hidden ? "" : `<span class="liga-fija">${LIGAS[LIGA_ACTUAL].nombre}</span>`;
+    return;
+  }
+  caja.hidden = false;
+  caja.innerHTML = ids.map(id =>
+    `<button type="button" class="liga-btn${id === LIGA_ACTUAL ? " activa" : ""}" onclick="cambiarLiga('${id}')">${LIGAS[id].nombre}</button>`
+  ).join("");
+}
+
+/* ============================================================
    DOS PUERTAS PARA EL MISMO PROGRAMA
 
    Esta página es la de Mauricio. Pero el staff entra por staff.html, que
@@ -3023,6 +3172,9 @@ const CONFIG = {
    entrada queda anotada en la hoja "Accesos".
    ============================================================ */
 const PORTAL_STAFF = new URLSearchParams(location.search).get("portal") === "staff";
+// Aquí y no junto a LIGAS: el selector necesita saber si es el portal del staff.
+pintarSelectorLiga();
+ponerMarca();
 
 /* Quién entró, si es del staff. En modo Admin se queda en null. */
 let STAFF = null;
@@ -3032,6 +3184,18 @@ function intentarAcceso(){
   if(PORTAL_STAFF){ entrarComoStaff(); return; }
   entrarComoAdmin();
 }
+
+/* La clave que dejó cambiarLiga al brincar de liga: se borra de inmediato y
+   se entra solo. Si Google dice que no (otra clave en esa liga), se queda en
+   la pantalla de la clave como siempre. En "load" porque entrarComoAdmin usa
+   cosas que se declaran más abajo. */
+window.addEventListener("load", () => {
+  let pase = null;
+  try{ pase = sessionStorage.getItem(LIGA_PASE); sessionStorage.removeItem(LIGA_PASE); }catch(e){}
+  if(!pase || PORTAL_STAFF) return;
+  document.getElementById("lockInput").value = pase;
+  entrarComoAdmin();
+});
 
 /* ============================================================
    BLOQUEO POR INACTIVIDAD (23 nov 2026)
@@ -3160,7 +3324,7 @@ function aplicarModoStaff(){
   document.body.classList.add("modo-staff");
 
   const titulo = document.querySelector(".topbar-inner h1");
-  if(titulo) titulo.innerHTML = 'STAFF<span class="accent-dot">.</span>LIGA';
+  if(titulo) titulo.innerHTML = 'STAFF<span class="accent-dot">.</span>' + MARCA.palabra.toUpperCase();
   const sub = document.querySelector(".topbar-inner span:not(.accent-dot)");
   if(sub) sub.textContent = STAFF.nombre;
 
@@ -4210,7 +4374,7 @@ const FILA_CARGANDO = '<tr><td class="empty-state">Cargando datos…</td></tr>';
    Mientras se ve la copia, todo lo que ESCRIBE espera a que lleguen los datos
    frescos (ver postAppsScript), para que nadie guarde encima de algo viejo.
    Una copia de más de 3 días ya no se usa. */
-const COPIA_PUBLICA = "ligaAdminCopia_v1";
+const COPIA_PUBLICA = claveDeLiga("ligaAdminCopia_v1");
 const COPIA_HOJAS = ["Equipos", "Rol de Partidos", "Resultados"];
 const COPIA_MAX_HORAS = 72;
 let DATOS_FRESCOS = false;     // ya llegó al menos una lectura de verdad
@@ -5173,7 +5337,7 @@ function rpRender(){
       <div class="rp-ops">
         ${boton("Lo voy a mover manual", RP.queHacer === "manual", "rpElegirQueHacer('manual')")}
         ${boton("Dejarlo sin fecha", RP.queHacer === "pendiente", "rpElegirQueHacer('pendiente')")}
-        ${boton("Que la liga proponga fecha", RP.queHacer === "proponer", "rpElegirQueHacer('proponer')")}
+        ${boton("Que " + laMarca() + " proponga fecha", RP.queHacer === "proponer", "rpElegirQueHacer('proponer')")}
         ${boton("Otro", RP.queHacer === "otro", "rpElegirQueHacer('otro')")}
       </div>
     </div>`;
@@ -6201,7 +6365,7 @@ const OLIVER_SEMANAS = [
   }
 ];
 
-const OL_RESTR_KEY = "oliverRestricciones_v1";
+const OL_RESTR_KEY = claveDeLiga("oliverRestricciones_v1");
 let OLIVER_N = 1;          // cuántas semanas quiere rolar
 let OLIVER_GENERADO = null; // lo último que devolvió, para poder guardarlo
 
@@ -6577,7 +6741,7 @@ async function marcarPago3x3Admin(id, pagado){
    nadie suponga que ya están surtiendo efecto.
    ============================================================ */
 
-const COND_KEY = "oliverCondicionantes_v1";
+const COND_KEY = claveDeLiga("oliverCondicionantes_v1");
 const COND_CATS = ["Femenil A", "Varonil A", "Femenil B", "Varonil B"];
 
 let COND = { dias: [], categorias: {}, otras: [] };
@@ -7669,7 +7833,7 @@ function buildTeamBlockHtml(letra, nombreEquipo, jugadores){
       entrar el partido sigue exactamente donde iba.
    ============================================================ */
 
-const HD_RESPALDO = "hojaDigital_v1";
+const HD_RESPALDO = claveDeLiga("hojaDigital_v1");
 let HD = null;   // partido en curso
 
 function hdClaveDe(m){
@@ -9565,7 +9729,7 @@ function hdTableroHTML(){
    y ahí es donde se equivocan de equipo. Así que el color se elige a mano y
    se queda pegado al NOMBRE del equipo: la próxima vez que jueguen, aunque
    sea en otro partido y de otro lado, salen con el mismo color. */
-const HD_COLORES_KEY = "HD_COLORES_EQUIPOS_V1";
+const HD_COLORES_KEY = claveDeLiga("HD_COLORES_EQUIPOS_V1");
 const HD_COLOR_LOCAL = "#E8912E";
 const HD_COLOR_VISIT = "#4a90d9";
 /* Los colores de camiseta que de verdad se usan en la liga. Cada uno trae su
@@ -10147,7 +10311,8 @@ let ALTA_INE = { frente: "", reverso: "" };
 
 /* Las cuatro categorías de la liga, siempre en este orden (Mauricio:
    "nada más son cuatro categorías", no categoría y fuerza por separado). */
-const ALTA_CATEGORIAS = ["Varonil A", "Varonil B", "Femenil A", "Femenil B"];
+// Las de la liga que esté abierta: en Jaguares y prepas son Varonil y Femenil (8 dic 2026).
+const ALTA_CATEGORIAS = CONFIG.categorias.slice();
 
 function renderAltas(){
   const cat = document.getElementById("altaCategoria");
@@ -11726,7 +11891,7 @@ function jsAttr(t){
 
 /* Ya no hay código de equipo: lo que le sirve a quien pregunta es el link
    (Mauricio, 1 dic 2026). Se abre, o se copia para pegarlo en WhatsApp. */
-function linkDeEquipo(codigo){ return "https://www.laligadebasquet.com/?view=equipo&codigo=" + encodeURIComponent(codigo); }
+function linkDeEquipo(codigo){ return "https://www." + MARCA.sitio + "/?view=equipo&codigo=" + encodeURIComponent(codigo); }
 function linkDeEquipoHTML(codigo){
   const c = String(codigo || "").trim();
   if(!c) return "—";
@@ -12055,7 +12220,8 @@ function renderEquiposPorCategoria(){
    A aquí y sin fuerza allá.
    ============================================================ */
 
-const CATEGORIAS_LIGA = ["Femenil A", "Varonil A", "Femenil B", "Varonil B"];
+// Las de la liga abierta; el Gante conserva su orden de siempre (8 dic 2026).
+const CATEGORIAS_LIGA = LIGA_ACTUAL === "gante" ? ["Femenil A", "Varonil A", "Femenil B", "Varonil B"] : CONFIG.categorias.slice();
 
 function selectorCategoriaEquipo(equipo, categoria){
   const eq = String(equipo).replace(/"/g, "&quot;");
@@ -12115,7 +12281,7 @@ async function cambiarFuerzaEquipo(sel){
    ============================================================ */
 
 let CATEGORIA_PAGOS = "todas";
-const FIN_CONFIG_KEY = "finanzas_v1";
+const FIN_CONFIG_KEY = claveDeLiga("finanzas_v1");
 
 /* Valores de arranque. Todos editables desde la pestaña General; lo que se
    cambie se recuerda en este navegador. Los partidos por día vienen de los
@@ -12254,6 +12420,8 @@ function mapGastosCsv(rows){
     concepto: r["Concepto"] || "",
     monto: montoDePago(r["Monto ($)"] !== undefined ? r["Monto ($)"] : r["Monto"]),
     quien: r["Registrado por"] || "",
+    // Sirve a las tres ligas: Finanzas lo reparte por partidos (8 dic 2026).
+    compartido: /^s[ií]/i.test(String(r["Compartido"] || "").trim()),
     __fila: r.__fila
   })).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
 }
@@ -12298,6 +12466,9 @@ function renderCobranza(){
 function renderGastos(){
   const tabla = document.getElementById("gastosTabla");
   if(!tabla) return;
+  // Lo compartido se apunta solo en el Gante: en Jaguares y prepas ni sale.
+  const cajaComp = document.getElementById("gastoCompartidoCaja");
+  if(cajaComp) cajaComp.hidden = LIGA_ACTUAL !== "gante";
   if(!GASTOS.length){
     tabla.innerHTML = '<tr><td class="empty-state">Todavía no has capturado ningún gasto variable.</td></tr>';
     return;
@@ -12306,13 +12477,16 @@ function renderGastos(){
   GASTOS.forEach(g=>{
     html += `<tr>
       <td style="color:#888;">${g.fecha || "—"}</td>
-      <td>${g.concepto}</td>
+      <td>${g.concepto}${g.compartido ? '<span class="gasto-etiqueta">Compartido</span>' : ""}</td>
       <td class="n fin-egreso" style="font-weight:800;">${pesos(g.monto)}</td>
       <td><button class="mini-btn" onclick="borrarGasto(${g.__fila})">Borrar</button></td>
     </tr>`;
   });
   html += `<tr class="total"><td colspan="2">Total de gastos variables</td>
            <td class="n fin-egreso">${pesos(totalGastosVariables())}</td><td></td></tr>`;
+  const comp = GASTOS.filter(g=>g.compartido).reduce((n,g)=>n + (Number(g.monto) || 0), 0);
+  if(comp) html += `<tr><td colspan="4" style="color:#888;font-size:12px;">De esos, ${pesos(comp)} son compartidos:
+    se reparten entre las tres ligas por número de partidos en la vista de las tres.</td></tr>`;
   tabla.innerHTML = html;
 }
 
@@ -12343,10 +12517,13 @@ async function agregarGasto(){
   msg.style.color = "#888";
   msg.textContent = "Guardando…";
   try{
+    const casilla = document.getElementById("gastoCompartido");
+    const compartido = !!(casilla && casilla.checked && LIGA_ACTUAL === "gante");
     await postAppsScript({ action:"guardarGasto", clave: CONFIG.adminPassword,
-                           fecha, concepto, monto });
+                           fecha, concepto, monto, compartido });
     document.getElementById("gastoConcepto").value = "";
     document.getElementById("gastoMonto").value = "";
+    if(casilla) casilla.checked = false;
     msg.style.color = "#4caf74";
     msg.textContent = concepto + " por " + pesos(monto) + ", guardado.";
     await cargarGastos();
@@ -12399,6 +12576,99 @@ function finNumeros(){
 
   return { cfg, p, dias, arbitraje, video, renta, coordinador, trofeos, variables,
            egresos, ingresos, sinCuota };
+}
+
+/* ============================================================
+   LAS TRES LIGAS EN FINANZAS (Mauricio, 8 dic 2026)
+
+   Cada liga es otro Sheet y otro Apps Script; ir a pedirle sus números a las
+   tres cada vez costaría 2 s por liga (ver CLAUDE.md, rendimiento). Como el
+   único que ve Finanzas de las tres es Mauricio, cada liga deja su resumen
+   guardado en este navegador al abrir su Finanzas, y el Gante los junta.
+   Lo compartido (camisas de árbitro, jefe de árbitros, imprevistos) se
+   apunta solo en el Gante y aquí se reparte por número de partidos: la liga
+   que más juega es la que más gasta árbitros y material.
+   ============================================================ */
+const FIN_TRES = "finResumenLiga_v1@";   // + id de la liga; una sola llave por liga, no claveDeLiga
+
+function finCompartidos(){
+  return GASTOS.filter(g=>g.compartido).reduce((n,g)=>n + (Number(g.monto) || 0), 0);
+}
+
+function finGuardarResumen(f){
+  /* Sin equipos todavía no hay nada que valga la pena guardar, y guardar
+     ceros borraría el último resumen bueno de esa liga. */
+  if(!f.p.equipos) return;
+  const comp = finCompartidos();
+  try{
+    localStorage.setItem(FIN_TRES + LIGA_ACTUAL, JSON.stringify({
+      ingresos: f.ingresos,
+      egresos: f.egresos - comp,      // lo propio; lo compartido se reparte aparte
+      compartidos: comp,
+      partidos: f.p.total,
+      equipos: f.p.equipos,
+      fecha: new Date().toISOString().slice(0,10)
+    }));
+  }catch(e){}
+}
+
+/* El reparto, sin pantalla, para poder probarlo. Recibe por liga
+   {ingresos, egresos, partidos} (o null si nunca se abrió) y el total
+   compartido. A una liga sin números no se le carga nada: se avisa, para
+   que no parezca que las otras dos pagan de más sin decirlo. */
+function finRepartir(resumenes, compartido){
+  const ids = Object.keys(resumenes);
+  const partidos = ids.reduce((n,id)=>n + (resumenes[id] ? Number(resumenes[id].partidos) || 0 : 0), 0);
+  const filas = ids.map(id=>{
+    const r = resumenes[id];
+    if(!r) return { id, falta: true };
+    const parte = partidos ? compartido * (Number(r.partidos) || 0) / partidos : 0;
+    return { id, falta: false, ingresos: r.ingresos, egresos: r.egresos, partidos: r.partidos,
+             equipos: r.equipos, fecha: r.fecha, parte, neto: r.ingresos - r.egresos - parte };
+  });
+  const con = filas.filter(x=>!x.falta);
+  return { filas, partidos,
+           total: { ingresos: con.reduce((n,x)=>n + x.ingresos, 0),
+                    egresos: con.reduce((n,x)=>n + x.egresos, 0) + (con.length ? compartido : 0),
+                    neto: con.reduce((n,x)=>n + x.neto, 0) },
+           faltan: filas.filter(x=>x.falta).map(x=>x.id) };
+}
+
+function renderFinanzasTres(f){
+  const caja = document.getElementById("finTresCaja");
+  if(!caja) return;
+  const ids = ligasDisponibles();
+  caja.hidden = LIGA_ACTUAL !== "gante" || ids.length < 2;
+  if(caja.hidden) return;
+  const resumenes = {};
+  ids.forEach(id=>{
+    let r = null;
+    try{ r = JSON.parse(localStorage.getItem(FIN_TRES + id) || "null"); }catch(e){}
+    resumenes[id] = r;
+  });
+  const comp = finCompartidos();
+  const t = finRepartir(resumenes, comp);
+  const fila = x => x.falta
+    ? `<tr><td>${LIGAS[x.id].nombre}<div class="detalle">Abre su Finanzas una vez para traer sus números.</div></td>
+         <td class="n" colspan="4" style="color:#888;">—</td></tr>`
+    : `<tr><td>${LIGAS[x.id].nombre}<div class="detalle">${x.equipos} equipos · ${x.partidos} partidos · visto el ${x.fecha}</div></td>
+         <td class="n fin-ingreso">${pesos(x.ingresos)}</td>
+         <td class="n fin-egreso">${pesos(x.egresos)}</td>
+         <td class="n fin-egreso">${pesos(x.parte)}</td>
+         <td class="n ${x.neto >= 0 ? "fin-ingreso" : "fin-egreso"}" style="font-weight:800;">${pesos(x.neto)}</td></tr>`;
+  document.getElementById("finTres").innerHTML = `
+    <div class="empty-state" style="text-align:left; padding:0 0 12px 0;">
+      Cada liga con sus propios números; los ${pesos(comp)} compartidos se reparten por partidos
+      (${t.partidos} entre las que ya tienen números).
+    </div>
+    <div class="cruces-scroll"><table class="fin-tabla">
+      <tr><th style="text-align:left;">Liga</th><th class="n">Entra</th><th class="n">Sale (suyo)</th><th class="n">Compartido</th><th class="n">Le queda</th></tr>
+      ${t.filas.map(fila).join("")}
+      <tr class="total"><td>Las tres</td><td class="n fin-ingreso">${pesos(t.total.ingresos)}</td>
+        <td class="n fin-egreso" colspan="2">${pesos(t.total.egresos)}</td>
+        <td class="n ${t.total.neto >= 0 ? "fin-ingreso" : "fin-egreso"}">${pesos(t.total.neto)}</td></tr>
+    </table></div>
+    ${t.faltan.length ? `<div style="color:#e2544a;font-size:12px;margin-top:8px;">Falta${t.faltan.length > 1 ? "n" : ""} ${t.faltan.map(id=>LIGAS[id].nombre).join(" y ")}: mientras tanto lo compartido se reparte solo entre las demás.</div>` : ""}`;
 }
 
 function pagosSubTab(cual){
@@ -12571,6 +12841,9 @@ function renderFinanzas(){
       ${f.p.detalle.map(d=>`<tr><td>${d.cat}</td><td class="n" style="color:#888;">${d.equipos} equipos</td><td class="n">${d.partidos} partidos</td></tr>`).join("")}
       <tr class="total"><td>Total</td><td class="n" style="color:#888;">${f.p.equipos} equipos</td><td class="n">${f.p.total} partidos</td></tr>
     </table>`;
+
+  finGuardarResumen(f);
+  renderFinanzasTres(f);
 
   // --- Calendario ---
   const DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
@@ -13222,7 +13495,7 @@ async function eliminarEquipoInscrito(equipo){
   ].filter(Boolean).join("\n");
 
   const aviso =
-    `ELIMINAR "${equipo}" DE LA LIGA\n\n` +
+    `ELIMINAR "${equipo}" DE ${laMarca().toUpperCase()}\n\n` +
     `Esto borra su inscripción y todo lo que cuelga de él:\n` +
     (detalle || "· (todavía no tiene jugadores ni movimientos)") +
     `\n\nNo se puede deshacer.\n\n` +
@@ -14169,7 +14442,7 @@ async function subirImagenCorreo(){
       base64: base64, tipo: archivo.type, nombre: archivo.name
     });
     const url = (sub.imagen || {}).url;
-    if(!url) throw new Error("El servidor no devolvió la liga de la imagen.");
+    if(!url) throw new Error("El servidor no devolvió el link de la imagen.");
     const r = await postAppsScript({
       action: "guardarCorreoConfig", clave: CONFIG.adminPassword,
       id: CORREO_ABIERTO, imagen: url
@@ -14492,7 +14765,7 @@ async function pdfBlob(semanas){
     doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold");
     doc.setFontSize(titulo.length > 34 ? 15 : 19); doc.text(titulo, 100, 36);
     doc.setTextColor(NAR[0], NAR[1], NAR[2]); doc.setFont("helvetica", "normal");
-    doc.setFontSize(10); doc.text("La Liga de Basquet · Gante San Pedro", 100, 52);
+    doc.setFontSize(10); doc.text(MARCA.nombre + " · " + MARCA.lugar, 100, 52);
     y = 88;
   };
   /* Un título de semana o de día no se queda solo al pie de la hoja. */
@@ -14576,7 +14849,7 @@ async function pdfDescargar(){
    reciben imágenes del tamaño que piden. TikTok y Reels son la misma vertical. */
 const PDF_REDES = [
   { nombre: "WhatsApp",  dice: "PDF",                   tipo: "pdf", abrir: "https://wa.me/?text=", etiqueta: "" },
-  { nombre: "Instagram", dice: "Publicación 1080×1350", an: 1080, al: 1350, abrir: "https://www.instagram.com/", etiqueta: "#LaLigaDeBasquet #Basquetbol #SanPedro" },
+  { nombre: "Instagram", dice: "Publicación 1080×1350", an: 1080, al: 1350, abrir: "https://www.instagram.com/", etiqueta: MARCA.hashtag + " #Basquetbol " + (LIGA_ACTUAL === "gante" ? "#SanPedro" : "#Monterrey") },
   { nombre: "Historia",  dice: "Instagram y Facebook 1080×1920", an: 1080, al: 1920, abrir: "https://www.instagram.com/", etiqueta: "" },
   { nombre: "TikTok",    dice: "Vertical 1080×1920",    an: 1080, al: 1920, abrir: "https://www.tiktok.com/upload", etiqueta: "#basquetbol #sanpedro #playoffs" },
   { nombre: "Facebook",  dice: "Publicación 1080×1350", an: 1080, al: 1350, abrir: "https://www.facebook.com/", etiqueta: "" },
@@ -14586,7 +14859,7 @@ const PDF_REDES = [
 function pdfTextoPara(red, semanas){
   const t = pdfTitulo(semanas).replace(/^ROL DE /, "").replace(" · ", " ");
   const dias = semanas.length ? semanas[0].etiqueta + (semanas.length > 1 ? " en adelante" : "") : "";
-  return "Ya está el rol: " + t + ". " + dias + ". www.laligadebasquet.com" + (red.etiqueta ? "\n" + red.etiqueta : "");
+  return "Ya está el rol: " + t + ". " + dias + ". www." + MARCA.sitio + (red.etiqueta ? "\n" + red.etiqueta : "");
 }
 /* Renglones planos para repartirlos en imágenes: lo que no cabe en una se va
    a la siguiente, y un título de día no se queda solo al final. */
@@ -14626,7 +14899,7 @@ async function pdfImagenes(red, semanas){
     g.fillStyle = "#fff"; g.font = "800 " + 46 * K + "px Arial, sans-serif";
     g.fillText(pdfTitulo(semanas), 185 * K, 90 * K, red.an - 235 * K);
     g.fillStyle = "#F37228"; g.font = 28 * K + "px Arial, sans-serif";
-    g.fillText("La Liga de Basquet · Gante San Pedro" + (hojas.length > 1 ? " · " + (i + 1) + "/" + hojas.length : ""), 185 * K, 135 * K);
+    g.fillText(MARCA.nombre + " · " + MARCA.lugar + (hojas.length > 1 ? " · " + (i + 1) + "/" + hojas.length : ""), 185 * K, 135 * K);
     g.fillRect(0, 176 * K, red.an, 5 * K);
     let y = cab + 10 * K;
     hojas[i].forEach(function(x){
@@ -14648,7 +14921,7 @@ async function pdfImagenes(red, semanas){
       y += altoR;
     });
     g.fillStyle = "#9A9AA2"; g.font = 24 * K + "px Arial, sans-serif";
-    g.fillText("www.laligadebasquet.com", 50 * K, red.al - 28 * K);
+    g.fillText("www." + MARCA.sitio, 50 * K, red.al - 28 * K);
     blobs.push(await new Promise(r => c.toBlob(r, "image/png")));
   }
   return blobs;
@@ -14685,7 +14958,7 @@ async function pdfCompartir(i){
   }
 }
 </script>
-<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=8"><\/script>');</script>
+<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=9"><\/script>');</script>
 <!-- Reloj de juego y tablero fisico para la hoja digital (2 dic 2026). Solo
      actua si la mesa elige "Con reloj y tablero"; sin eso la hoja queda igual. -->
 <script src="hoja_tablero.js?v=1"></script>

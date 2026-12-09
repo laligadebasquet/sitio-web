@@ -45,10 +45,14 @@ function secciones(){
 
 /* ---------- encabezado ---------- */
 function armar(){
+  /* Con la Copa abierta el encabezado dice La Copa de Basquet y lleva su
+     logo (Mauricio, 9 dic 2026: "todo lo de la copa no puede decir liga").
+     Si admin.html viniera de caché sin MARCA, se queda el de la liga. */
+  const M = typeof MARCA !== "undefined" ? MARCA : { logo: "logo-liga-800.png", nombre: "La Liga de Basquet" };
   const nv = document.createElement("div");
   nv.id = "nv";
   nv.innerHTML = `<div class="nvT">
-      <div class="nvM"><img src="logo-liga-800.png" alt=""><span>La Liga de Basquet<small id="nvRol">ADMIN</small></span></div>
+      <div class="nvM"><img src="${M.logo}" alt=""><span>${M.nombre}<small id="nvRol">ADMIN</small></span></div>
       <div class="nvQ" id="nvQ"><input id="nvBusca" placeholder="Busca un equipo, jugador o pantalla" autocomplete="off" aria-label="Buscar"><div class="nvR" id="nvR"></div></div>
       <select id="nvTemp" aria-label="Temporada" style="display:none"></select>
       <button class="nvAct" id="nvAct">Actualizar</button>
@@ -57,6 +61,10 @@ function armar(){
     <div class="nvPas" id="nvPas"></div>
     <div class="nvC" id="nvC"></div>`;
   document.querySelector("header.topbar").after(nv);
+  /* El selector de liga vive en el encabezado viejo, que aquí va escondido;
+     sin moverlo Mauricio no tendría cómo cambiar entre Gante, Jaguares y
+     Prepas (8 dic 2026). Se mueve el mismo nodo, ya pintado. */
+  const sl = el("selectorLiga"); if(sl) nv.querySelector(".nvM").after(sl);
   const ab = document.createElement("nav"); ab.id = "nvAb"; document.body.appendChild(ab);
   const p = document.createElement("div"); p.className = "nvP"; p.id = "nvP"; p.innerHTML = '<div id="nvPC"></div>'; document.body.appendChild(p);
   el("nvAct").onclick = actualizar;
@@ -216,7 +224,7 @@ function ficha(eq){
     const tel = c.replace(/\D/g, "").slice(-10), nom = c.replace(/[\d+()\-.]/g, " ").replace(/\s+/g, " ").trim();
     return nom ? `<li><span><b>${e(aMayusSinAcentos(nom))}</b><br><small>${k ? "Sub-capitán" : "Capitán"}${tel.length === 10 ? " · " + tel : ""}</small></span>${tel.length === 10 ? `<a class="nvB" style="text-decoration:none;color:#111;align-self:center" target="_blank" rel="noopener" href="https://wa.me/52${tel}">WhatsApp</a>` : ""}</li>` : "";
   }).join("");
-  const link = i.codigo ? "https://www.laligadebasquet.com/?view=equipo&codigo=" + encodeURIComponent(i.codigo) : "";
+  const link = i.codigo ? linkDeEquipo(i.codigo) : "";
   const prox = MATCHES.filter(m => (m.local === eq || m.visit === eq) && String(m.fecha).slice(0, 10) >= hoyLocal()).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))[0];
   el("nvPC").innerHTML = `<button class="nvX" data-cerrar aria-label="Cerrar">×</button><div class="nvH1" style="font-size:36px">${e(eq)}</div>
     <p class="nvSub">${e(CATEGORIA_POR_EQUIPO[eq] || i.categoria || "")}</p>

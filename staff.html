@@ -43,7 +43,12 @@
 <script>
   /* replace y no href: así el botón de "atrás" del navegador no regresa a
      esta pantalla intermedia una y otra vez. */
-  location.replace("admin.html?portal=staff");
+  /* La liga viaja con la persona (8 dic 2026): el staff de Jaguares entra por
+     staff.html?liga=jaguares y cae en el portal de SU liga. */
+  var liga = new URLSearchParams(location.search).get("liga");
+  var destino = "admin.html?portal=staff" + (liga ? "&liga=" + encodeURIComponent(liga) : "");
+  document.getElementById("manual").href = destino;
+  location.replace(destino);
   setTimeout(function(){
     document.getElementById("aviso").textContent =
       "Si no se abrió solo, dale al enlace de abajo.";
