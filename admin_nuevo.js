@@ -25,6 +25,7 @@ const SECCIONES = [
   ["equipos", "Equipos", [["equipos", "Equipos"], ["inscripciones", "Inscripciones"], ["asistencia", "Asistencia"], ["publico", "Público"], ["altas", "Alta de jugador"]], "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20c0-4 3-6 6-6s6 2 6 6M17 11a3 3 0 1 0 0-6M22 20c0-3-2-5-4-5.5"],
   ["dinero", "Dinero", [["pagos", "Pagos", "equipos"], ["pagos", "Por aprobar", "jp"], ["pagos", "Finanzas", "general"], ["efectivo", "Casacas y efectivo"]], "M12 3v18M16 7H10a2.5 2.5 0 0 0 0 5h4a2.5 2.5 0 0 1 0 5H7"],
   ["mensajes", "Mensajes", [["correos", "Correos"], ["encuesta", "Encuesta"]], "M4 5h16v11H9l-5 4z"],
+  ["simulacion", "Simulación", [["simulacion", "Simulación"]], "M4 20V10M10 20V4M16 20v-7M22 20H2"],
   ["ajustes", "Ajustes", [["cuentas", "Cuentas"], ["pruebas", "Pruebas"]], "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"]
 ];
 /* El staff va directo: cada cosa suya es una sección. */

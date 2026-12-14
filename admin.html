@@ -1798,7 +1798,7 @@
 const ADMIN_NUEVO = new URLSearchParams(location.search).get("nuevo") !== "0";
 if(ADMIN_NUEVO){
   document.body.classList.add("nuevo");
-  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=9">');
+  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"><link rel="stylesheet" href="admin_nuevo.css?v=10">');
 }
 </script>
 
@@ -1858,6 +1858,8 @@ if(ADMIN_NUEVO){
     <!-- Las respuestas de la encuesta de fin de temporada (4 nov 2026). Solo
          Mauricio: ningún permiso de staff la prende. -->
     <button data-view="encuesta">Encuesta</button>
+    <!-- Para jugar con números sin tocar Finanzas (14 dic 2026). Solo Mauricio. -->
+    <button data-view="simulacion">Simulación</button>
     <div class="nav-grupo">Sistema</div>
     <button data-view="cuentas">Cuentas</button>
     <button data-view="pruebas">Pruebas</button>
@@ -2503,6 +2505,32 @@ if(ADMIN_NUEVO){
   <!-- ============ TAB: ENCUESTA ============ -->
   <!-- Lo que contestan en laligadebasquet.com/?view=encuesta. Es anónima:
        aquí no hay ni puede haber nombre ni equipo, solo el día. -->
+  <section class="view" id="view-simulacion">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2 style="margin:0;">Simulación</h2>
+        <button class="mini-btn" onclick="simReiniciar()">Empezar de nuevo</button>
+      </div>
+      <div class="oliver-sub" style="margin:6px 0 14px;">Cambia lo que quieras: no afecta Finanzas ni a los equipos. Se guarda solo en este navegador.</div>
+      <h4 class="pago-subheading">Lo que entra</h4>
+      <div class="fin-config" id="simIngresos"></div>
+    </div>
+    <div class="card">
+      <h2>Partidos</h2>
+      <div class="fin-config" id="simPartidos"></div>
+      <div class="oliver-sub" id="simPartidosNota" style="margin-top:10px;"></div>
+    </div>
+    <div class="card">
+      <h2>Gastos</h2>
+      <div id="simGastos"></div>
+      <button class="save-btn" style="width:auto;margin-top:14px;" onclick="simAgregar()">Agregar gasto</button>
+    </div>
+    <div class="card">
+      <h2>Utilidad</h2>
+      <div id="simResultado"></div>
+    </div>
+  </section>
+
   <section class="view" id="view-encuesta">
     <div class="card">
       <h2>Encuesta de fin de temporada</h2>
@@ -3904,7 +3932,7 @@ function prepararHerramientasRol(){
 prepararHerramientasRol();
 ocultarGruposVacios();
 
-const VIEW_ID_BY_TAB = { casacas: "view-casacas", efectivo: "view-efectivo", hoy: "view-hoy", pdf: "view-pdf", rol: "view-rol-admin", equipos: "view-equipos", asistencia: "view-asistencia", pasado: "view-editar-partido", cruces: "view-cruces", pagos: "view-pagos", cedulas: "view-cedulas", links: "view-links", inscripciones: "view-inscripciones", correos: "view-correos", pruebas: "view-pruebas", cuentas: "view-cuentas", staffpagos: "view-staff-pagos", minuta: "view-minuta", publico: "view-publico", encuesta: "view-encuesta", sanciones: "view-sanciones", altas: "view-altas" };
+const VIEW_ID_BY_TAB = { casacas: "view-casacas", efectivo: "view-efectivo", hoy: "view-hoy", pdf: "view-pdf", rol: "view-rol-admin", equipos: "view-equipos", asistencia: "view-asistencia", pasado: "view-editar-partido", cruces: "view-cruces", pagos: "view-pagos", cedulas: "view-cedulas", links: "view-links", inscripciones: "view-inscripciones", correos: "view-correos", pruebas: "view-pruebas", cuentas: "view-cuentas", staffpagos: "view-staff-pagos", minuta: "view-minuta", publico: "view-publico", encuesta: "view-encuesta", simulacion: "view-simulacion", sanciones: "view-sanciones", altas: "view-altas" };
 document.querySelectorAll("nav.tabs button").forEach(btn=>{
   btn.addEventListener("click", ()=>{
     document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.remove("active"));
@@ -3937,6 +3965,7 @@ document.querySelectorAll("nav.tabs button").forEach(btn=>{
     if(btn.dataset.view === "minuta") cargarMinutas();
     if(btn.dataset.view === "publico") pbIniciar();
     if(btn.dataset.view === "encuesta") encCargar();
+    if(btn.dataset.view === "simulacion") simAbrir();
     if(btn.dataset.view === "cuentas") cuentasCargar();
     if(btn.dataset.view === "sanciones") cargarSanciones();
     if(btn.dataset.view === "altas") renderAltas();
@@ -12745,6 +12774,133 @@ function renderFinanzasTres(f){
     ${t.faltan.length ? `<div style="color:#e2544a;font-size:12px;margin-top:8px;">Falta${t.faltan.length > 1 ? "n" : ""} ${t.faltan.map(id=>LIGAS[id].nombre).join(" y ")}: mientras tanto lo compartido se reparte solo entre las demás.</div>` : ""}`;
 }
 
+/* ============================================================
+   SIMULACIÓN (Mauricio, 14 dic 2026): "prácticamente lo que está en
+   Finanzas, pero para simular". Aquí se juega con precios, equipos,
+   descuentos y gastos, y abajo sale la utilidad. No toca Finanzas ni el
+   Sheet: lo que se escribe se queda en este navegador.
+
+   La primera vez trae los gastos que él ya tiene en Finanzas. No se
+   escriben aquí montos del convenio ni pagos de nadie: este archivo es
+   público. Por eso lo que no está en Finanzas arranca en 0.
+   ============================================================ */
+const SIM_KEY = claveDeLiga("simulacion_v1");
+const SIM_POR = { total: "en total", partido: "por partido", equipo: "por equipo", dia: "por día de partidos", semana: "por semana" };
+let SIM = null;
+
+function simDeFinanzas(cfg){
+  // Lo que en Finanzas tiene un total escrito manda sobre la fórmula.
+  const g = (nombre, fijo, monto, por) => typeof fijo === "number" ? { nombre, monto: fijo, por: "total" } : { nombre, monto: Number(monto) || 0, por };
+  return {
+    equipos: 38, precio: 9000, tarde: 0, precioTarde: 9500,
+    campeones: 4, pctCampeon: 20, fieles: 17, descFiel: 500, otros: 0,
+    partidosPorEquipo: Number(cfg.partidosPorEquipo) || 8, playoffs: 28, porDia: 3.3, semanas: 14,
+    gastos: [
+      g("Renta", cfg.fijoRenta, cfg.rentaPorEquipo, "equipo"),
+      g("Arbitraje", cfg.fijoArbitraje, cfg.costoArbitraje, "partido"),
+      g("Transmisión", cfg.fijoVideo, cfg.costoVideo, "partido"),
+      g("Coordinador", cfg.fijoCoordinador, cfg.pagoCoordinador, "dia"),
+      g("Trofeos", undefined, cfg.trofeos, "total"),
+      g("Jefe de árbitros", undefined, 0, "semana"),
+      g("Imprevistos", undefined, 0, "total")
+    ]
+  };
+}
+
+/* La cuenta completa para N equipos. Los descuentos y los que pagan tarde
+   nunca pueden ser más que los equipos. El 20% del campeón va sobre el precio
+   que le toque a cada quien; como no se sabe cuál paga tarde, se usa el
+   promedio. */
+function simCuenta(s, equipos){
+  const n = Math.max(0, Number(equipos) || 0), v = x => Math.max(0, Number(x) || 0);
+  const tarde = Math.min(n, v(s.tarde)), campeones = Math.min(n, v(s.campeones)), fieles = Math.min(n, v(s.fieles));
+  const cuotas = (n - tarde) * v(s.precio) + tarde * v(s.precioTarde);
+  const dCampeon = n ? campeones * (cuotas / n) * Math.min(100, v(s.pctCampeon)) / 100 : 0;
+  const dFiel = fieles * v(s.descFiel);
+  const partidos = n ? Math.ceil(n * v(s.partidosPorEquipo) / 2) + v(s.playoffs) : 0;
+  const dias = v(s.porDia) ? Math.ceil(partidos / v(s.porDia)) : 0;
+  const veces = { total: 1, partido: partidos, equipo: n, dia: dias, semana: v(s.semanas) };
+  const gastos = s.gastos.map(g => v(g.monto) * (veces[g.por] === undefined ? 1 : veces[g.por]));
+  const entra = cuotas - dCampeon - dFiel + v(s.otros), sale = gastos.reduce((a, b) => a + b, 0);
+  return { n, cuotas, dCampeon, dFiel, partidos, dias, gastos, entra, sale, utilidad: entra - sale };
+}
+/* Con cuántos equipos ya no se pierde. 0 = ni con 200. */
+function simTablas(s){
+  for(let n = 1; n <= 200; n++) if(simCuenta(s, n).utilidad >= 0) return n;
+  return 0;
+}
+
+async function simAbrir(){
+  if(!SIM){
+    try{ SIM = JSON.parse(localStorage.getItem(SIM_KEY) || "null"); }catch(e){}
+    if(!SIM || !Array.isArray(SIM.gastos)) return simReiniciar(true);
+  }
+  simPintar();
+}
+async function simReiniciar(sinPreguntar){
+  if(!sinPreguntar && !confirm("¿Borrar esta simulación y empezar otra vez con los gastos de Finanzas?")) return;
+  const caja = document.getElementById("simGastos");
+  if(caja) caja.innerHTML = '<div class="empty-state">Trayendo tus gastos de Finanzas…</div>';
+  let cfg = finLeerConfig();
+  try{
+    const d = await postAppsScript({ action: "leerFinanzas", clave: CONFIG.adminPassword });
+    cfg = Object.assign({}, cfg, (d.finanzas && d.finanzas[finTemporada()]) || {});
+  }catch(e){ /* sin red se usa lo de este navegador */ }
+  SIM = simDeFinanzas(cfg);
+  simGuardar(); simPintar();
+}
+function simGuardar(){ try{ localStorage.setItem(SIM_KEY, JSON.stringify(SIM)); }catch(e){} }
+
+/* Los campos se pintan una vez y al escribir solo cambian los resultados:
+   si se repintara todo, el cursor se saldría del campo en cada tecla. */
+function simPintar(){
+  const campo = (id, etiqueta, paso) => `<div class="fin-campo"><label for="sim_${id}">${etiqueta}</label>
+    <input id="sim_${id}" type="number" min="0" step="${paso || 1}" inputmode="decimal" value="${escHtml(SIM[id])}" oninput="simCambiar('${id}', this.value)"></div>`;
+  document.getElementById("simIngresos").innerHTML =
+    campo("equipos", "Equipos") + campo("precio", "Inscripción por equipo") +
+    campo("tarde", "Equipos que pagan tarde") + campo("precioTarde", "Inscripción si pagan tarde") +
+    campo("campeones", "Equipos campeones") + campo("pctCampeon", "Descuento campeón (%)") +
+    campo("fieles", "Equipos con fidelidad") + campo("descFiel", "Descuento fidelidad ($)") +
+    campo("otros", "Otros ingresos (patrocinios…)");
+  document.getElementById("simPartidos").innerHTML =
+    campo("partidosPorEquipo", "Partidos por equipo") + campo("playoffs", "Partidos de playoffs") +
+    campo("porDia", "Partidos por día (promedio)", "0.1") + campo("semanas", "Semanas con partidos");
+  document.getElementById("simGastos").innerHTML = `<div class="cruces-scroll"><table class="fin-tabla">
+    <tr><th style="text-align:left;">Gasto</th><th style="text-align:left;">Monto</th><th style="text-align:left;">Se paga</th><th class="n" style="text-align:right;">Total</th><th></th></tr>` +
+    SIM.gastos.map((g, i) => `<tr>
+      <td><input type="text" aria-label="Nombre del gasto" style="min-width:130px;" value="${escHtml(g.nombre)}" placeholder="Nombre del gasto" oninput="simGasto(${i}, 'nombre', this.value)"></td>
+      <td><input type="number" aria-label="Monto" min="0" inputmode="decimal" style="width:110px;" value="${escHtml(g.monto)}" oninput="simGasto(${i}, 'monto', this.value)"></td>
+      <td><select aria-label="Cómo se paga" style="min-width:140px;" onchange="simGasto(${i}, 'por', this.value)">${Object.keys(SIM_POR).map(k => `<option value="${k}"${k === g.por ? " selected" : ""}>${SIM_POR[k]}</option>`).join("")}</select></td>
+      <td class="n fin-egreso" id="simTotal_${i}"></td>
+      <td class="n"><button class="mini-btn" onclick="simQuitar(${i})">Quitar</button></td></tr>`).join("") + "</table></div>";
+  simResultado();
+}
+function simCambiar(campo, valor){ SIM[campo] = Math.max(0, Number(valor) || 0); simGuardar(); simResultado(); }
+function simGasto(i, campo, valor){
+  SIM.gastos[i][campo] = campo === "monto" ? Math.max(0, Number(valor) || 0) : valor;
+  simGuardar(); simResultado();
+}
+function simAgregar(){ SIM.gastos.push({ nombre: "", monto: 0, por: "total" }); simGuardar(); simPintar(); }
+function simQuitar(i){ SIM.gastos.splice(i, 1); simGuardar(); simPintar(); }
+
+function simResultado(){
+  const r = simCuenta(SIM, SIM.equipos), tablas = simTablas(SIM);
+  const dinero = n => (n < 0 ? "−" : "") + pesos(Math.abs(n));
+  r.gastos.forEach((t, i) => { const c = document.getElementById("simTotal_" + i); if(c) c.textContent = pesos(t); });
+  document.getElementById("simPartidosNota").textContent = `${r.partidos} partidos en ${r.dias} días.`;
+  const fila = (t, n, clase) => `<tr><td>${t}</td><td class="n ${clase}">${dinero(n)}</td></tr>`;
+  document.getElementById("simResultado").innerHTML = `<table class="fin-tabla">
+    ${fila("Inscripciones", r.cuotas, "fin-ingreso")}
+    ${r.dCampeon ? fila("Descuento a campeones", -r.dCampeon, "fin-egreso") : ""}
+    ${r.dFiel ? fila("Descuento por fidelidad", -r.dFiel, "fin-egreso") : ""}
+    ${Number(SIM.otros) ? fila("Otros ingresos", Number(SIM.otros), "fin-ingreso") : ""}
+    ${fila("<strong>Entra</strong>", r.entra, "fin-ingreso")}
+    ${fila("<strong>Gastos</strong>", -r.sale, "fin-egreso")}
+    <tr class="total"><td>UTILIDAD</td><td class="n ${r.utilidad >= 0 ? "fin-ingreso" : "fin-egreso"}" style="font-size:24px;">${dinero(r.utilidad)}</td></tr>
+  </table>
+  <div style="margin-top:12px;font-weight:700;">${tablas ? `Sales tablas con ${tablas} equipos.` : "Con estos números no sales tablas."}</div>`;
+}
+
 function pagosSubTab(cual){
   const paneles = { equipos: "pagosSubEquipos", general: "pagosSubGeneral", jp: "pagosSubJP" };
   const botones = { equipos: "stPagosEquipos", general: "stPagosGeneral", jp: "stPagosJP" };
@@ -15032,7 +15188,7 @@ async function pdfCompartir(i){
   }
 }
 </script>
-<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=9"><\/script>');</script>
+<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=10"><\/script>');</script>
 <!-- Reloj de juego y tablero fisico para la hoja digital (2 dic 2026). Solo
      actua si la mesa elige "Con reloj y tablero"; sin eso la hoja queda igual. -->
 <script src="hoja_tablero.js?v=1"></script>
