@@ -2616,6 +2616,19 @@ if(ADMIN_NUEVO){
 
   <section class="view" id="view-inscripciones">
 
+    <!-- Links de reinscripción (Mauricio, 14 dic 2026): para tenerlos a la
+         mano cuando un capitán lo pide, sin buscarlos en el Sheet. -->
+    <div class="card" id="linksReinsCard" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2 style="margin:0;" id="linksReinsTitulo">Links de reinscripción</h2>
+        <button class="save-btn" id="linksReinsBtn" style="width:auto;margin:0;" onclick="abrirLinksReins()">Ver links</button>
+      </div>
+      <div id="linksReinsCuerpo" style="display:none;margin-top:14px;">
+        <input type="text" id="linksReinsBusca" placeholder="Busca un equipo o capitán" oninput="renderLinksReins()" style="margin-bottom:12px;">
+        <div class="table-scroll" style="overflow-x:auto;"><table class="cruces-table" id="linksReinsTabla"></table></div>
+      </div>
+    </div>
+
     <!-- El candado de la temporada: mientras esté cerrado, el formulario
          público no acepta equipos nuevos. -->
     <div class="card" id="candadoCard">
@@ -11904,7 +11917,68 @@ async function copiarLinkDeEquipo(btn, codigo){
   catch(e){ prompt("Copia el link:", link); }
 }
 
+/* ---------- Links de reinscripción (14 dic 2026) ----------
+   Se piden al abrir la lista y no al entrar: cada llamada a Google cuesta
+   unos 2 segundos. Cada vez que se abre se vuelven a pedir, para que diga
+   quién ya se reinscribió. Qué temporada es la pasada lo decide el backend,
+   así que la lista cambia sola cada temporada. */
+let LINKS_REINS = null;
+function linkDeReinscripcion(llave){ return "https://www." + MARCA.sitio + "/?view=reinscribir&llave=" + encodeURIComponent(llave); }
+async function abrirLinksReins(){
+  const cuerpo = document.getElementById("linksReinsCuerpo");
+  const btn = document.getElementById("linksReinsBtn");
+  if(cuerpo.style.display !== "none"){ cuerpo.style.display = "none"; btn.textContent = "Ver links"; return; }
+  cuerpo.style.display = ""; btn.textContent = "Cerrar";
+  const tabla = document.getElementById("linksReinsTabla");
+  if(LINKS_REINS) renderLinksReins(); else tabla.innerHTML = FILA_CARGANDO;
+  try{
+    const r = await postAppsScript({ action: "leerLinksReinscripcion", clave: CONFIG.adminPassword });
+    if(!r.links) throw new Error("falta la versión nueva del Apps Script.");
+    LINKS_REINS = r.links;
+    renderLinksReins();
+  }catch(err){
+    if(!LINKS_REINS) tabla.innerHTML = `<tr><td class="empty-state">No se pudieron traer los links: ${escHtml(err.message)}</td></tr>`;
+  }
+}
+function renderLinksReins(){
+  if(!LINKS_REINS) return;
+  const pesos = n => "$" + Number(n).toLocaleString("en-US");
+  const todos = LINKS_REINS.equipos;
+  const busca = normalizarNombre(document.getElementById("linksReinsBusca").value).trim();
+  const lista = todos.filter(q => !busca || normalizarNombre([q.equipo, q.equipoHoy, q.capitan].join(" ")).includes(busca))
+    .sort((a, b) => a.categoria.localeCompare(b.categoria) || a.equipo.localeCompare(b.equipo));
+  if(LINKS_REINS.temporada) document.getElementById("linksReinsTitulo").textContent =
+    `Links de reinscripción · equipos de ${LINKS_REINS.temporada} (${todos.filter(q => q.reinscrito).length} de ${todos.length} ya se reinscribieron)`;
+  const tabla = document.getElementById("linksReinsTabla");
+  if(!lista.length){
+    tabla.innerHTML = `<tr><td class="empty-state">${busca ? "Ningún equipo con ese nombre." : "No hay equipos de la temporada pasada."}</td></tr>`;
+    return;
+  }
+  tabla.innerHTML = `<tr><th>Equipo</th><th>Categoría</th><th>Link de reinscripción</th><th>Cuota</th><th>Reinscrito</th><th>Capitán / Sub-capitán</th></tr>` +
+    lista.map(q => {
+      const otroNombre = q.equipoHoy && q.equipoHoy !== q.equipo ? `<br><small>ahora ${escHtml(q.equipoHoy)}</small>` : "";
+      const otraCat = q.categoriaHoy && q.categoriaHoy !== q.categoria ? `<br><small>ahora ${escHtml(q.categoriaHoy)}</small>` : "";
+      const link = q.llave ? `<button class="mini-btn" onclick="copiarLinkReins(this, '${jsAttr(q.llave)}')">Copiar link</button>
+        <a class="mini-btn" style="text-decoration:none;" href="${escHtml(linkDeReinscripcion(q.llave))}" target="_blank" rel="noopener">Abrir</a>` : "—";
+      return `<tr>
+        <td><strong>${escHtml(q.equipo)}</strong>${otroNombre}</td>
+        <td>${escHtml(q.categoria)}${otraCat}</td>
+        <td style="white-space:nowrap;">${link}</td>
+        <td title="Antes del primer partido / antes del tercero">${pesos(q.pronto)} / ${pesos(q.normal)}</td>
+        <td style="font-weight:700;color:${q.reinscrito ? "#2E7D32" : "#B26A00"};">${q.reinscrito ? "Sí" : "No"}</td>
+        <td>${escHtml(q.capitan)}</td>
+      </tr>`;
+    }).join("");
+}
+async function copiarLinkReins(btn, llave){
+  const link = linkDeReinscripcion(llave);
+  try{ await navigator.clipboard.writeText(link); btn.textContent = "Copiado"; setTimeout(() => { btn.textContent = "Copiar link"; }, 1500); }
+  catch(e){ prompt("Copia el link:", link); }
+}
+
 function renderInscripciones(){
+  // Solo Mauricio y solo en el Gante: la Copa no tiene esta acción todavía.
+  document.getElementById("linksReinsCard").style.display = !STAFF && LIGA_ACTUAL === "gante" ? "" : "none";
   if(TORNEO_3X3_EN_ADMIN) document.getElementById("t3AdminCard").style.display = "";
   if(TORNEO_3X3_EN_ADMIN && !T3A_PEDIDO) cargar3x3Admin(false);
   const tabla = document.getElementById("inscripcionesTable");
