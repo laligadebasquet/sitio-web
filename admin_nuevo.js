@@ -223,7 +223,7 @@ function ficha(eq){
   const g = res.filter(r => (r.local === eq) === (r.ptsLocal > r.ptsVisit)).length;
   const caps = String(i.capSub || "").split("/").map((c, k) => {
     const tel = c.replace(/\D/g, "").slice(-10), nom = c.replace(/[\d+()\-.]/g, " ").replace(/\s+/g, " ").trim();
-    return nom ? `<li><span><b>${e(aMayusSinAcentos(nom))}</b><br><small>${k ? "Sub-capitán" : "Capitán"}${tel.length === 10 ? " · " + tel : ""}</small></span>${tel.length === 10 ? `<a class="nvB" style="text-decoration:none;color:#111;align-self:center" target="_blank" rel="noopener" href="https://wa.me/52${tel}">WhatsApp</a>` : ""}</li>` : "";
+    return nom ? `<li><span><b>${e(aMayusSinAcentos(nom))}</b><br><small>${k ? "Sub-capitán" : MARCA.capitan}${tel.length === 10 ? " · " + tel : ""}</small></span>${tel.length === 10 ? `<a class="nvB" style="text-decoration:none;color:#111;align-self:center" target="_blank" rel="noopener" href="https://wa.me/52${tel}">WhatsApp</a>` : ""}</li>` : "";
   }).join("");
   const link = i.codigo ? linkDeEquipo(i.codigo) : "";
   const prox = MATCHES.filter(m => (m.local === eq || m.visit === eq) && String(m.fecha).slice(0, 10) >= hoyLocal()).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))[0];

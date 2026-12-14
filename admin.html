@@ -2297,7 +2297,7 @@ if(ADMIN_NUEVO){
         escriben cada quien su versión de lo que sucedió.
         <strong>2)</strong> Con las versiones de Juan Pablo y Francisco, Mauricio
         escoge del tabulador en cuál cayó (los partidos se ponen solos), y al
-        capitán y al jugador les llega un correo. Mientras la suspensión esté
+        <span data-marca="cap">capitán</span> y al jugador les llega un correo. Mientras la suspensión esté
         activa sale en la página y el jugador no se puede registrar en la hoja
         del partido.
       </p>
@@ -3096,11 +3096,20 @@ const CONFIG = {
 const LIGAS = {
   /* En el selector Mauricio escoge "La Liga o La Copa" (9 dic 2026). */
   gante:    { nombre: "La Liga de Basquet" },
-  jaguares: { nombre: "Jaguares adultos", appsScriptUrl: "",
-              categorias: ["Varonil", "Femenil"], sedes: ["Academia Jaguares"],
-              clubNombre: "Academia Jaguares", clubSubtitulo: "Monterrey",
+  /* "La Liga de Basquet - Jaguares Monterrey", arranca el lunes 25 de enero
+     de 2027 (Mauricio, 14 dic 2026). Lunes y miércoles 8:40 y 9:40 pm en 3
+     canchas a la vez: por eso lleva sus horas y cuántas canchas tiene. Su
+     página va en laligadebasquet.com/jaguares, porque la del Gante habla con
+     el backend del Gante. */
+  jaguares: { nombre: "Jaguares Monterrey",
+              appsScriptUrl: "https://script.google.com/macros/s/AKfycbx76CAKH11g5YGsXi69jS8aInl91IMy-izh8mVxeb3qcECjKMATPp7o3SZ1Ki0j_rfV/exec",
+              categorias: ["Varonil", "Femenil"],
+              sedes: ["Jaguares · Cancha 1", "Jaguares · Cancha 2", "Jaguares · Cancha 3"],
+              canchas: 3, horasPorDia: { 1: ["20:40", "21:40"], 3: ["20:40", "21:40"] },
+              finInicio: { "Enero 2027": "2027-01-25" },
+              clubNombre: "Jaguares", clubSubtitulo: "Monterrey",
               ligaNombreCedula: "La Liga de Basquet, Amateur",
-              marca: { lugar: "Academia Jaguares" } },
+              marca: { sitio: "laligadebasquet.com/jaguares", lugar: "Jaguares Monterrey" } },
   /* Prepas se llama "La Copa de Basquet" (Mauricio, 8 dic 2026): son 4 copas
      de fin de semana, no una liga; "La Liga de Basquet" es la de 3 al año.
      La llave sigue siendo "prepas" para no mover lo guardado ni los links. */
@@ -3108,12 +3117,20 @@ const LIGAS = {
      Apps Script (LaCopaDeBasquet/backend), con la misma ADMIN_CLAVE. */
   prepas:   { nombre: "La Copa de Basquet",
               appsScriptUrl: "https://script.google.com/macros/s/AKfycbwJj0Fxk3F0aUHW4wMB2ltxV0dW7KtIioNYxLDgD2inUoS0ahvrGrfCLOkzp3YkSx3r/exec",
-              categorias: ["Varonil", "Femenil"], sedes: ["Academia Jaguares"],
+              /* Escritas igual que en COPA_CATEGORIAS_ de su backend (Mauricio, 14
+                 dic 2026): con otro nombre rechaza el equipo. Aquí la rama va al
+                 final y la letra es B o C, al revés que en el Gante. */
+              categorias: ["Juvenil B Varonil", "Juvenil B Femenil", "Juvenil C Varonil", "Juvenil C Femenil"],
+              sedes: ["Academia Jaguares"],
               clubNombre: "Academia Jaguares", clubSubtitulo: "Monterrey",
               ligaNombreCedula: "La Copa de Basquet",
               marca: { palabra: "Copa", nombre: "La Copa de Basquet", sitio: "lacopadebasquet.com",
                        logo: "https://lacopadebasquet.com/logo.png", lugar: "Academia Jaguares",
-                       hashtag: "#LaCopaDeBasquet" } },
+                       hashtag: "#LaCopaDeBasquet",
+                       /* El equipo lo inscribe un coach, sin sub-capitán. En el Sheet
+                          la columna se sigue llamando "Capitán / Sub-capitán": solo
+                          cambia lo que se lee (Mauricio, 14 dic 2026). */
+                       capitan: "Coach", columnaCapitan: "Coach" } },
 };
 const LIGA_GUARDADA = "ligaAdmin_v1";
 const LIGA_PASE = "ligaPase_v1";
@@ -3139,10 +3156,13 @@ Object.keys(LIGAS[LIGA_ACTUAL]).forEach(k => { if(k !== "nombre" && k !== "marca
    valores del Gante, que son los de siempre. */
 const MARCA = Object.assign({
   palabra: "Liga", nombre: "La Liga de Basquet", sitio: "laligadebasquet.com",
-  logo: "logo-liga-800.png", lugar: "Gante San Pedro", hashtag: "#LaLigaDeBasquet"
+  logo: "logo-liga-800.png", lugar: "Gante San Pedro", hashtag: "#LaLigaDeBasquet",
+  capitan: "Capitán", columnaCapitan: "Capitán / Sub-capitán"
 }, LIGAS[LIGA_ACTUAL].marca || {});
 // "la liga" / "la copa" dentro de una frase.
 function laMarca(){ return "la " + MARCA.palabra.toLowerCase(); }
+// "capitán" / "coach" dentro de una frase.
+function elCapitan(){ return MARCA.capitan.toLowerCase(); }
 /* El HTML fijo (candado, encuesta, patrocinadores) trae los textos del Gante;
    aquí se cambian para las demás. Con el Gante no se toca nada. */
 function ponerMarca(){
@@ -3152,7 +3172,7 @@ function ponerMarca(){
   if(h1) h1.innerHTML = 'ADMIN<span class="accent-dot">.</span>' + MARCA.palabra.toUpperCase();
   document.querySelectorAll("[data-marca]").forEach(n => {
     const k = n.getAttribute("data-marca");
-    n.textContent = k === "la" ? laMarca() : MARCA[k];
+    n.textContent = k === "la" ? laMarca() : k === "cap" ? elCapitan() : MARCA[k];
   });
 }
 
@@ -4750,6 +4770,11 @@ function llenarMenusDelFormulario(){
   document.getElementById("f_sede").innerHTML = opciones(CONFIG.sedes);
   document.getElementById("f_categoria").innerHTML =
     '<option value="">Selecciona una categoría</option>' + opciones(CONFIG.categorias);
+  /* Editar partido y Registrar pago traen escritas las 4 del Gante: en las
+     demás un pago o un partido se guardaría con una categoría que no existe. */
+  if(LIGA_ACTUAL !== "gante") ["ep_categoria", "f_pago_categoria"].forEach(id => {
+    document.getElementById(id).innerHTML = opciones(CONFIG.categorias);
+  });
   document.getElementById("f_arbitro").innerHTML =
     '<option value="">—</option>' + opciones(CONFIG.arbitros1);
   document.getElementById("f_arbitro2").innerHTML =
@@ -4941,6 +4966,8 @@ const HORAS_SABADO = ["12:10", "13:10", "14:10", "15:10", "16:10", "17:10"];
 function horasDelDia(fecha){
   const p = String(fecha).split("-").map(Number);
   const dia = new Date(p[0], p[1] - 1, p[2]).getDay();
+  // La liga que trae sus propias horas (Jaguares) no usa las del Gante.
+  if(CONFIG.horasPorDia) return CONFIG.horasPorDia[dia] || [];
   // Domingo: solo desde Enero 2027, con las mismas horas del sábado (Mauricio, 30 nov 2026).
   if(dia === 0) return String(fecha) >= "2027-01-01" ? HORAS_SABADO_2027 : [];
   return dia === 6 ? (String(fecha) >= "2027-01-01" ? HORAS_SABADO_2027 : HORAS_SABADO) : (dia >= 1 && dia <= 4 ? (String(fecha) >= "2027-01-01" ? HORAS_NOCHE_2027 : HORAS_NOCHE) : []);
@@ -4951,7 +4978,8 @@ function horaCorta(h){
 }
 function libresDelDia(fecha, partidos){
   const tomadas = partidos.filter(m => String(m.fecha).slice(0, 10) === fecha).map(m => String(m.hora || "").slice(0, 5));
-  return horasDelDia(fecha).filter(h => tomadas.indexOf(h) === -1);
+  // Con varias canchas, la hora se llena hasta que todas tienen partido.
+  return horasDelDia(fecha).filter(h => tomadas.filter(t => t === h).length < (CONFIG.canchas || 1));
 }
 
 let ROL_VER_PASADAS = false;
@@ -5246,6 +5274,7 @@ function rpEsSabado(iso){
 function rpEspacios(categoria){
   const hoy = hdHoyISO();
   const porDia = {};
+  const canchas = CONFIG.canchas || 1;
   (MATCHES || []).forEach(m=>{
     const cat = String(m.categoria || "").trim();
     if(categoria && cat !== categoria) return;
@@ -5257,16 +5286,20 @@ function rpEspacios(categoria){
 
   const espacios = [];
   Object.keys(porDia).sort().forEach(fecha=>{
-    const horas = rpEsSabado(fecha) ? (fecha >= "2027-01-01" ? RP_HORAS_SABADO_2027 : RP_HORAS_SABADO) : (fecha >= "2027-01-01" ? RP_HORAS_SEMANA_2027 : RP_HORAS_SEMANA);
+    const dia = new Date(fecha + "T12:00:00").getDay();
+    const horas = CONFIG.horasPorDia ? (CONFIG.horasPorDia[dia] || []) : rpEsSabado(fecha) ? (fecha >= "2027-01-01" ? RP_HORAS_SABADO_2027 : RP_HORAS_SABADO) : (fecha >= "2027-01-01" ? RP_HORAS_SEMANA_2027 : RP_HORAS_SEMANA);
     horas.forEach(hora=>{
       /* Se marca lo que ya está tomado. No se esconde: quien manda a veces
          quiere encimar a propósito, y esconderlo le quitaría la decisión. */
-      const tomado = porDia[fecha].find(m => String(m.hora || "").trim() === hora);
-      const esElMismo = tomado && RP && tomado.local === RP.p.local &&
-                        tomado.visit === RP.p.visit;
+      /* Con varias canchas (Jaguares) cuentan los partidos de las DOS ramas:
+         se reparten las mismas canchas. Con una, como siempre: solo los de
+         su categoría. */
+      const aEsaHora = (canchas > 1 ? MATCHES.filter(m => String(m.fecha || "").slice(0, 10) === fecha) : porDia[fecha])
+        .filter(m => String(m.hora || "").trim().slice(0, 5) === hora);
+      const esElMismo = aEsaHora.some(m => RP && m.local === RP.p.local && m.visit === RP.p.visit);
       espacios.push({
         fecha, hora,
-        ocupado: tomado && !esElMismo ? (tomado.local + " vs " + tomado.visit) : ""
+        ocupado: aEsaHora.length >= canchas && !esElMismo ? aEsaHora.map(m => m.local + " vs " + m.visit).join(", ") : ""
       });
     });
   });
@@ -6096,7 +6129,7 @@ function fotoRolParsear(texto){
     // Lo que queda después de quitar hora, fecha y categoría son los equipos.
     let resto = linea
       .replace(/\b\d{1,2}\s*[:.]\s*\d{2}\s*(a\.?m\.?|p\.?m\.?|am|pm)?/gi, " ")
-      .replace(/\b(femenil|varonil)\s*[ab]\b/gi, " ")
+      .replace(fotoRolReCategoria("gi"), " ")
       .replace(/\b\d{1,2}\s*\/\s*\d{1,2}(\s*\/\s*\d{2,4})?/g, " ")
       .replace(/\b(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b/gi, " ")
       .replace(/\b\d{1,2}\s+de\s+[a-záéíóú]+\b/gi, " ")
@@ -6165,10 +6198,16 @@ function fotoRolISO(a, m, d){
   return a + "-" + String(m).padStart(2,"0") + "-" + String(d).padStart(2,"0");
 }
 
+/* Se busca con las categorías de la liga abierta. Antes estaba fijo "varonil o
+   femenil y luego A o B", y "Juvenil B Varonil" de la copa no se reconocía. */
+function fotoRolReCategoria(banderas){
+  return new RegExp("\\b(" + CONFIG.categorias.map(c => c.split(/\s+/).join("\\s*")).join("|") + ")\\b", banderas);
+}
 function fotoRolBuscarCategoria(linea){
-  const m = linea.match(/\b(femenil|varonil)\s*([ab])\b/i);
+  const m = linea.match(fotoRolReCategoria("i"));
   if(!m) return "";
-  return m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() + " " + m[2].toUpperCase();
+  const junta = t => t.replace(/\s+/g, "").toLowerCase();
+  return CONFIG.categorias.find(c => junta(c) === junta(m[1])) || "";
 }
 
 function fotoRolNorm(t){
@@ -6224,7 +6263,7 @@ function fotoRolRender(){
     return;
   }
 
-  const cats = ["Femenil A","Varonil A","Femenil B","Varonil B"];
+  const cats = CATEGORIAS_LIGA;
   let html = `<table class="foto-tabla">
     <tr><th>Semana</th><th>Fecha</th><th>Hora</th><th>Fuerza</th>
         <th>Equipo 1</th><th>Equipo 2</th><th></th></tr>`;
@@ -6784,7 +6823,7 @@ async function marcarPago3x3Admin(id, pagado){
    ============================================================ */
 
 const COND_KEY = claveDeLiga("oliverCondicionantes_v1");
-const COND_CATS = ["Femenil A", "Varonil A", "Femenil B", "Varonil B"];
+const COND_CATS = LIGA_ACTUAL === "gante" ? ["Femenil A", "Varonil A", "Femenil B", "Varonil B"] : CONFIG.categorias.slice();
 
 let COND = { dias: [], categorias: {}, otras: [] };
 
@@ -9146,7 +9185,7 @@ function hdPrevioHTML(){
       Semana ${HD.semana} · ${HD.categoria || ""}${HD.hora ? " · " + HD.hora : ""}
     </div>
     <div class="hd-previo-ayuda">
-      Desde el segundo partido cada quien ya trae el último número que usó; en el primero se escribe aquí (casilla naranja). Con el capitán al lado, prende en
+      Desde el segundo partido cada quien ya trae el último número que usó; en el primero se escribe aquí (casilla naranja). Con el ${elCapitan()} al lado, prende en
       <strong style="color:#5AA2F0;">azul</strong> a los que <strong>van a jugar</strong>:
       los que ya llegaron y los que avisaron que llegan tarde (la asistencia se cuenta hasta que entran a la cancha).
       Del 3er cuarto en adelante ya no se puede prender a nadie. Si alguien trae otro jersey, cámbiale el número (se pinta en naranja).
@@ -10353,7 +10392,7 @@ let ALTA_INE = { frente: "", reverso: "" };
 
 /* Las cuatro categorías de la liga, siempre en este orden (Mauricio:
    "nada más son cuatro categorías", no categoría y fuerza por separado). */
-// Las de la liga que esté abierta: en Jaguares y prepas son Varonil y Femenil (8 dic 2026).
+// Las de la liga que esté abierta: Jaguares trae Varonil y Femenil; la copa, Juvenil B y C por rama (14 dic 2026).
 const ALTA_CATEGORIAS = CONFIG.categorias.slice();
 
 function renderAltas(){
@@ -10796,7 +10835,7 @@ function renderSanciones(){
               ${est.dictaminada ? "Corregir y volver a avisar" : "Dictaminar y avisar"}</button>
             <span class="mn-nota" style="margin:0;">${!puedeDictaminar ? "Falta la versión de " + faltanReportes.join(" y ") + "."
               : est.dictaminada ? dictamenTxt + (s.notificada ? " · " + s.notificada : "")
-              : "Al dictaminar le llega un correo al capitán y otro al jugador."}</span>
+              : "Al dictaminar le llega un correo al " + elCapitan() + " y otro al jugador."}</span>
           </div>
           <div class="msg" id="scDicMsg${i}"></div>
         </div>`;
@@ -10876,7 +10915,7 @@ async function dictaminarSancion(i){
   };
   if(!t) return aviso("Escoge del tabulador en cuál cayó.", false);
   if(!confirm(s.jugador + " (" + s.equipo + ")\n\n" + t.texto + "\n→ " + textoDeSancion(t.partidos) +
-              ".\n\nLe va a llegar un correo al capitán y otro al jugador. ¿Sigo?")) return;
+              ".\n\nLe va a llegar un correo al " + elCapitan() + " y otro al jugador. ¿Sigo?")) return;
 
   aviso("Guardando y avisando…");
   try{
@@ -12027,7 +12066,7 @@ function renderInscripciones(){
   } else {
     let html = `<tr>
       <th>Fecha</th><th>Equipo</th><th>Categoría</th>
-      <th>Capitán / Sub-capitán</th><th>Link del equipo</th><th>Menores</th><th>Estatus</th><th>Acción</th>
+      <th>${MARCA.columnaCapitan}</th><th>Link del equipo</th><th>Menores</th><th>Estatus</th><th>Acción</th>
     </tr>`;
     lista.forEach(i=>{
       const esPend = i.estatus === "Pendiente";
@@ -12289,7 +12328,7 @@ function renderEquiposPorCategoria(){
   }
 
   let html = `<tr>
-    <th>#</th><th>Equipo</th><th>Categoría</th><th>Capitán / Sub-capitán</th>
+    <th>#</th><th>Equipo</th><th>Categoría</th><th>${MARCA.columnaCapitan}</th>
     <th>Jugadores</th><th>Link del equipo</th><th>Menores</th><th>Estatus</th>
   </tr>`;
   lista.forEach((i, n)=>{
@@ -12327,6 +12366,7 @@ function renderEquiposPorCategoria(){
 const CATEGORIAS_LIGA = LIGA_ACTUAL === "gante" ? ["Femenil A", "Varonil A", "Femenil B", "Varonil B"] : CONFIG.categorias.slice();
 
 function selectorCategoriaEquipo(equipo, categoria){
+  // "Juvenil C Femenil" no cabía y se leía "Juvenil C Feme": más ancho el menú.
   const eq = String(equipo).replace(/"/g, "&quot;");
   const actual = String(categoria || "");
   const opciones = CATEGORIAS_LIGA.map(c =>
@@ -12334,7 +12374,7 @@ function selectorCategoriaEquipo(equipo, categoria){
   const sinFuerza = actual ? "" : `<option value="" selected>— sin fuerza —</option>`;
   return `<select class="sel-categoria" data-equipo="${eq}" data-actual="${actual}"
             onchange="cambiarFuerzaEquipo(this)"
-            title="Cambiar de categoría a ${eq}">${sinFuerza}${opciones}</select>`;
+            title="Cambiar de categoría a ${eq}"${CATEGORIAS_LIGA.some(c => c.length > 12) ? ' style="min-width:170px;"' : ""}>${sinFuerza}${opciones}</select>`;
 }
 
 async function cambiarFuerzaEquipo(sel){
@@ -12409,7 +12449,7 @@ function finTemporada(){ return TEMPORADA_VISTA || (TEMPORADAS && TEMPORADAS.act
 function finClave(){ const t = finTemporada(); return t === "Agosto 2026" ? FIN_CONFIG_KEY : FIN_CONFIG_KEY + "_" + t; }
 
 function finLeerConfig(){
-  const base = Object.assign({}, FIN_DEFAULT, { inicio: FIN_INICIO[finTemporada()] || FIN_DEFAULT.inicio });
+  const base = Object.assign({}, FIN_DEFAULT, { inicio: (CONFIG.finInicio || {})[finTemporada()] || FIN_INICIO[finTemporada()] || FIN_DEFAULT.inicio });
   try{
     return Object.assign(base, JSON.parse(localStorage.getItem(finClave()) || "{}"));
   }catch(e){ return base; }
@@ -13605,7 +13645,7 @@ async function renderPruebas(forzarRecarga){
   if(insc.length === 0){
     tablaInsc.innerHTML = '<tr><td class="empty-state">Todavía no hay ningún equipo inscrito como "Prueba".</td></tr>';
   } else {
-    let html = `<tr><th>Fecha</th><th>Equipo</th><th>Categoría</th><th>Capitán / Sub-capitán</th><th>Link del equipo</th><th>Estatus</th></tr>`;
+    let html = `<tr><th>Fecha</th><th>Equipo</th><th>Categoría</th><th>${MARCA.columnaCapitan}</th><th>Link del equipo</th><th>Estatus</th></tr>`;
     insc.forEach(i=>{
       html += `<tr>
         <td>${escHtml(i["Timestamp"] || "")}</td>
@@ -14812,6 +14852,9 @@ function pdfNombrePlayoff(x, cat){
 }
 /* Cuadro plano. El orden no importa: pdfPartidos ordena todo junto. */
 function pdfCuadroPlano(){
+  // El cuadro está escrito a mano con los equipos del Gante: en el rol de la
+  // copa saldrían sus playoffs como si fueran partidos de ahí (14 dic 2026).
+  if(LIGA_ACTUAL !== "gante") return [];
   const lista = [];
   Object.keys(PLAYOFFS_CUADRO).forEach(function(cat){
     const c = PLAYOFFS_CUADRO[cat];
@@ -14881,7 +14924,8 @@ function pdfFiltrar(partidos, filtro){
 function pdfSeleccion(){ return pdfSemanas(pdfFiltrar(pdfPartidos(), PDF)); }
 function pdfTitulo(semanas){
   const quien = PDF.equipo || (PDF.categoria !== "todas" ? PDF.categoria.toUpperCase() : "");
-  const playoffs = semanas.length && semanas.every(s => s.lunes >= "2026-11-02");
+  // Esa fecha es de los playoffs del Gante; en la copa todo salía "ROL DE PLAYOFFS".
+  const playoffs = LIGA_ACTUAL === "gante" && semanas.length && semanas.every(s => s.lunes >= "2026-11-02");
   return (playoffs ? "ROL DE PLAYOFFS" : "ROL DE PARTIDOS") + (quien ? " · " + quien : "");
 }
 function pdfArchivoBase(semanas){
@@ -14905,7 +14949,7 @@ function renderPdf(){
     .reduce((l, p) => l.concat(p.local, p.visit), [])
     .filter(e => EQUIPOS.indexOf(e) !== -1))].sort();
   if(equipos.indexOf(PDF.equipo) === -1) PDF.equipo = "";
-  const cats = ["todas", "Varonil A", "Varonil B", "Femenil A", "Femenil B"];
+  const cats = ["todas"].concat(CONFIG.categorias);
   const sel = pdfSeleccion();
   const total = sel.reduce((n, s) => n + s.dias.reduce((k, d) => k + d.partidos.length, 0), 0);
   cuerpo.innerHTML =
@@ -15188,7 +15232,7 @@ async function pdfCompartir(i){
   }
 }
 </script>
-<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=10"><\/script>');</script>
+<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=11"><\/script>');</script>
 <!-- Reloj de juego y tablero fisico para la hoja digital (2 dic 2026). Solo
      actua si la mesa elige "Con reloj y tablero"; sin eso la hoja queda igual. -->
 <script src="hoja_tablero.js?v=1"></script>
