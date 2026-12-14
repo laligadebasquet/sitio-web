@@ -9185,7 +9185,7 @@ function hdPrevioHTML(){
       Semana ${HD.semana} · ${HD.categoria || ""}${HD.hora ? " · " + HD.hora : ""}
     </div>
     <div class="hd-previo-ayuda">
-      Desde el segundo partido cada quien ya trae el último número que usó; en el primero se escribe aquí (casilla naranja). Con el ${elCapitan()} al lado, prende en
+      Desde el segundo partido cada quien ya trae el último número que usó; en el primero se escribe aquí (casilla naranja). Con el capitán al lado, prende en
       <strong style="color:#5AA2F0;">azul</strong> a los que <strong>van a jugar</strong>:
       los que ya llegaron y los que avisaron que llegan tarde (la asistencia se cuenta hasta que entran a la cancha).
       Del 3er cuarto en adelante ya no se puede prender a nadie. Si alguien trae otro jersey, cámbiale el número (se pinta en naranja).
@@ -10587,6 +10587,9 @@ let SANCIONES = [];
    Del tabulador también salen "TEMPORADA" (el resto de la temporada: activa
    hasta la final) y "DEFINITIVA" (no vuelve a jugar: activa siempre). */
 const SANCIONES_REPORTE_DESDE = "2026-10-21";
+/* La última final. Una sanción "TEMPORADA" de antes se acaba ahí; una puesta
+   después es de la temporada que sigue y continúa activa. Sin esto, en enero
+   2027 nadie podía quedar suspendido el resto de la temporada. */
 const SANCIONES_FIN_TEMPORADA = "2026-11-21";
 
 function fechaSancionISO(v){
@@ -10616,7 +10619,7 @@ function estadoSancion(s, resultados, hoy){
     const d = new Date();
     const h = hoy || (d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2));
     return { yaPaso, dictaminada: true, partidos: p, cumplidos: 0, faltan: null,
-             activa: p === "DEFINITIVA" || h <= SANCIONES_FIN_TEMPORADA, texto: textoDeSancion(p) };
+             activa: p === "DEFINITIVA" || h <= SANCIONES_FIN_TEMPORADA || fecha > SANCIONES_FIN_TEMPORADA, texto: textoDeSancion(p) };
   }
   const partidos = Number(p);
   if(isNaN(partidos)) return nada;
@@ -10639,6 +10642,10 @@ function estadoSancion(s, resultados, hoy){
    ============================================================ */
 let SUPLANTACIONES = [];
 const SUP = { abierta: false, partido: "", equipo: "", jugador: "", capitan: "", texto: "" };
+/* En la copa la suplantación solo cuesta el partido, 20-0: no hay suspensiones
+   (Mauricio, 14 dic 2026). El capitán lo elige el coach en la cancha antes de
+   su primer partido y no queda en el sistema, así que aquí no se pide. */
+const SUP_SANCIONA = LIGA_ACTUAL !== "prepas";
 function supPuede(){ return !STAFF || aMayusSinAcentos(STAFF.nombre) === "JUAN PABLO"; }
 function supPartidos(){
   const ya = new Set(SUPLANTACIONES.filter(x => x.estado !== "Deshecha").map(x => [x.fecha, aMayusSinAcentos(x.local), aMayusSinAcentos(x.visit)].join("|")));
@@ -10666,13 +10673,13 @@ function supPintar(){
   const op = (v, t, sel) => `<option value="${escHtml(v)}"${String(sel) === String(v) ? " selected" : ""}>${escHtml(t)}</option>`;
   const roster = SUP.equipo ? rosterDeEquipo(SUP.equipo) : [];
   caja.innerHTML = `<div class="card" style="margin-top:14px;"><h2>Reportar suplantación</h2>
-    <p style="font-size:13px;margin:0;">Dieron en la mesa el nombre de alguien que no vino. Al reportarlo, <strong>el partido queda por default 20-0</strong> para el otro equipo y se aplican <strong>2 partidos</strong> al jugador y <strong>1</strong> al capitán.</p>
+    <p style="font-size:13px;margin:0;">Dieron en la mesa el nombre de alguien que no vino. Al reportarlo, <strong>el partido queda por default 20-0</strong> para el otro equipo${SUP_SANCIONA ? " y se aplican <strong>2 partidos</strong> al jugador y <strong>1</strong> al capitán" : ". No hay suspensiones"}.</p>
     <div class="sup-g">
       <label>Partido<select onchange="supElegir('partido', this.value)"><option value="">Escoge el partido</option>${lista.map((r, i) =>
         op(i, fechaBonita(String(r.fecha).slice(0, 10)) + " · " + r.local + " " + r.ptsLocal + " - " + r.ptsVisit + " " + r.visit, SUP.partido)).join("")}</select></label>
       <label>Equipo que lo hizo<select onchange="supElegir('equipo', this.value)"${p ? "" : " disabled"}><option value="">Escoge el equipo</option>${p ? op(p.local, p.local, SUP.equipo) + op(p.visit, p.visit, SUP.equipo) : ""}</select></label>
       <label>Nombre que dieron<select onchange="supElegir('jugador', this.value)"${SUP.equipo ? "" : " disabled"}><option value="">Escoge al jugador</option>${roster.map(n => op(n, n, SUP.jugador)).join("")}</select></label>
-      <label>Capitán<select onchange="supElegir('capitan', this.value)"${SUP.equipo ? "" : " disabled"}><option value="">Escoge al capitán</option>${roster.map(n => op(n, n, SUP.capitan)).join("")}</select></label>
+      ${SUP_SANCIONA ? `<label>Capitán<select onchange="supElegir('capitan', this.value)"${SUP.equipo ? "" : " disabled"}><option value="">Escoge al capitán</option>${roster.map(n => op(n, n, SUP.capitan)).join("")}</select></label>` : ""}
     </div>
     <label>¿Qué pasó y cómo se supo?<textarea rows="3" id="supTexto" style="width:100%;margin-top:4px;" oninput="SUP.texto = this.value">${escHtml(SUP.texto)}</textarea></label>
     <div style="margin-top:12px;"><button class="save-btn" id="supBtn" onclick="supReportar()">Reportar</button></div>
@@ -10684,11 +10691,11 @@ async function supReportar(){
   if(SUP.partido === "" || !p) return mal("Escoge el partido.");
   if(!SUP.equipo) return mal("Escoge el equipo que lo hizo.");
   if(!SUP.jugador) return mal("Escoge el nombre que dieron en la mesa.");
-  if(!SUP.capitan) return mal("Escoge al capitán del equipo.");
-  if(SUP.jugador === SUP.capitan) return mal("El capitán no puede ser el mismo jugador cuyo nombre dieron.");
+  if(SUP_SANCIONA && !SUP.capitan) return mal("Escoge al capitán del equipo.");
+  if(SUP_SANCIONA && SUP.jugador === SUP.capitan) return mal("El capitán no puede ser el mismo jugador cuyo nombre dieron.");
   if(!SUP.texto.trim()) return mal("Escribe qué pasó y cómo se supo.");
   const gana = SUP.equipo === p.local ? p.visit : p.local;
-  if(!confirm(`Reportar suplantación de ${SUP.equipo}\n\n${p.local} ${p.ptsLocal} - ${p.ptsVisit} ${p.visit}\nqueda por default: ${gana} 20 - 0 ${SUP.equipo}\n\n· Se quita la estadística de ese partido.\n· ${gana}: todos con asistencia. ${SUP.equipo}: nadie.\n· ${SUP.jugador}: 2 partidos de sanción.\n· ${SUP.capitan} (capitán): 1 partido.\n· Les llega el correo de la sanción.\n\n¿Lo reporto?`)) return;
+  if(!confirm(`Reportar suplantación de ${SUP.equipo}\n\n${p.local} ${p.ptsLocal} - ${p.ptsVisit} ${p.visit}\nqueda por default: ${gana} 20 - 0 ${SUP.equipo}\n\n· Se quita la estadística de ese partido.\n· ${gana}: todos con asistencia. ${SUP.equipo}: nadie.\n${SUP_SANCIONA ? `· ${SUP.jugador}: 2 partidos de sanción.\n· ${SUP.capitan} (capitán): 1 partido.\n· Les llega el correo de la sanción.` : "· Sin suspensiones."}\n\n¿Lo reporto?`)) return;
   const b = document.getElementById("supBtn"); b.disabled = true; b.textContent = "Reportando…";
   const asistencia = [p.local, p.visit].flatMap(eq => rosterDeEquipo(eq).map(n => ({ equipo: eq, jugador: n })));
   try{
@@ -10705,7 +10712,7 @@ async function supReportar(){
 async function supResolver(id, que){
   const x = SUPLANTACIONES.find(y => y.id === id);
   if(!x) return;
-  if(que === "deshacer" && !confirm(`Deshacer la suplantación de ${x.equipo} (${x.local} vs ${x.visit}).\n\nRegresan el marcador, la estadística y la asistencia como estaban, y se borran las dos sanciones. El correo que ya les llegó no se puede retirar.\n\n¿Lo deshago?`)) return;
+  if(que === "deshacer" && !confirm(`Deshacer la suplantación de ${x.equipo} (${x.local} vs ${x.visit}).\n\nRegresan el marcador, la estadística y la asistencia como estaban${SUP_SANCIONA ? ", y se borran las dos sanciones. El correo que ya les llegó no se puede retirar" : ""}.\n\n¿Lo deshago?`)) return;
   try{
     const d = await postAppsScript({ action: "resolverSuplantacion", clave: CONFIG.adminPassword, id, que });
     x.estado = d.suplantacion.estado;
@@ -10827,7 +10834,7 @@ function renderSanciones(){
           <label for="scMotivo${i}">Tabulador: ¿en cuál cayó?</label>
           <select id="scMotivo${i}" onchange="scVerPartidos(${i})" style="width:100%;margin-top:4px;"${puedeDictaminar ? "" : " disabled"}>
             <option value="">— Escoge del tabulador —</option>
-            ${TABULADOR_SANCIONES.map(t => `<option value="${t.id}"${s.motivo === t.texto ? " selected" : ""}>${t.texto}</option>`).join("")}
+            ${TABULADOR_SANCIONES.filter(t => SUP_SANCIONA || !SANCIONES_SUPLANTACION.includes(t.id)).map(t => `<option value="${t.id}"${s.motivo === t.texto ? " selected" : ""}>${t.texto}</option>`).join("")}
           </select>
           <div class="sc-dictamen" id="scPartidos${i}">${s.motivo ? (TABULADOR_SANCIONES.find(t => t.texto === s.motivo) ? textoDeSancion(TABULADOR_SANCIONES.find(t => t.texto === s.motivo).partidos) : "") : ""}</div>
           <div class="sc-pie" style="margin-top:8px;">
@@ -14845,6 +14852,13 @@ function pdfFechaLarga(fecha){
   const p = String(fecha).split("-").map(Number), d = new Date(p[0], p[1] - 1, p[2]);
   return PDF_DIAS[d.getDay()] + " " + p[2] + " de " + PDF_MESES[p[1] - 1];
 }
+const PLAYOFFS_TEMPORADA = "Agosto 2026";   // de qué temporada es PLAYOFFS_CUADRO
+/* LA REGLA: los playoffs van del primer partido del cuadro a su final. Antes y
+   después es ROL DE PARTIDOS, y sin cuadro no hay playoffs. */
+function pdfEsPlayoffs(fecha, cuadro){
+  const fechas = cuadro.map(p => p.fecha).sort();
+  return !!fechas.length && fecha >= fechas[0] && fecha <= fechas[fechas.length - 1];
+}
 function pdfNombrePlayoff(x, cat){
   const lista = PO_SEMBRADOS[cat];
   if(lista && typeof x === "number" && lista[x - 1]) return lista[x - 1];
@@ -14852,9 +14866,10 @@ function pdfNombrePlayoff(x, cat){
 }
 /* Cuadro plano. El orden no importa: pdfPartidos ordena todo junto. */
 function pdfCuadroPlano(){
-  // El cuadro está escrito a mano con los equipos del Gante: en el rol de la
-  // copa saldrían sus playoffs como si fueran partidos de ahí (14 dic 2026).
-  if(LIGA_ACTUAL !== "gante") return [];
+  /* Cada liga y cada temporada tienen sus propios playoffs (Mauricio, 14 dic
+     2026). Este cuadro es del Gante, Agosto 2026: sin esto saldrían sus
+     partidos en la copa, en Jaguares y en el rol de enero. */
+  if(LIGA_ACTUAL !== "gante" || finTemporada() !== PLAYOFFS_TEMPORADA) return [];
   const lista = [];
   Object.keys(PLAYOFFS_CUADRO).forEach(function(cat){
     const c = PLAYOFFS_CUADRO[cat];
@@ -14872,7 +14887,7 @@ function pdfCuadroPlano(){
 function pdfRonda(m, cuadro){
   const fecha = String(m.fecha).slice(0, 10);
   const suyos = cuadro.filter(p => p.categoria === m.categoria).sort((a, b) => a.fecha.localeCompare(b.fecha));
-  if(!suyos.length || fecha < "2026-11-02") return "";
+  if(!suyos.length || !pdfEsPlayoffs(fecha, cuadro)) return "";
   const hasta = suyos.filter(p => p.fecha <= fecha);
   return (hasta.length ? hasta[hasta.length - 1] : suyos[0]).ronda;
 }
@@ -14924,8 +14939,8 @@ function pdfFiltrar(partidos, filtro){
 function pdfSeleccion(){ return pdfSemanas(pdfFiltrar(pdfPartidos(), PDF)); }
 function pdfTitulo(semanas){
   const quien = PDF.equipo || (PDF.categoria !== "todas" ? PDF.categoria.toUpperCase() : "");
-  // Esa fecha es de los playoffs del Gante; en la copa todo salía "ROL DE PLAYOFFS".
-  const playoffs = LIGA_ACTUAL === "gante" && semanas.length && semanas.every(s => s.lunes >= "2026-11-02");
+  const cuadro = pdfCuadroPlano();
+  const playoffs = semanas.length && semanas.every(s => s.dias.every(d => pdfEsPlayoffs(d.fecha, cuadro)));
   return (playoffs ? "ROL DE PLAYOFFS" : "ROL DE PARTIDOS") + (quien ? " · " + quien : "");
 }
 function pdfArchivoBase(semanas){
@@ -14960,7 +14975,7 @@ function renderPdf(){
     '</select></div>' +
     '<div class="card"><h2>Semanas</h2><div class="cat-botones">' +
       '<button class="btn-sec" onclick="pdfAtajo(\'proximas\')">Próximas</button>' +
-      '<button class="btn-sec" onclick="pdfAtajo(\'playoffs\')">Playoffs</button>' +
+      (pdfCuadroPlano().length ? '<button class="btn-sec" onclick="pdfAtajo(\'playoffs\')">Playoffs</button>' : "") +
       '<button class="btn-sec" onclick="pdfAtajo(\'todas\')">Todas</button>' +
       '<button class="btn-sec" onclick="pdfAtajo(\'ninguna\')">Ninguna</button></div>' +
       '<div class="pdf-semanas">' + todas.map(s =>
@@ -14988,9 +15003,11 @@ function pdfSemana(lunes, si){
   renderPdf();
 }
 function pdfAtajo(cual){
-  const todas = pdfSemanas(pdfPartidos()).map(s => s.lunes), hoy = lunesDe(hoyLocal());
+  const semanas = pdfSemanas(pdfPartidos()), cuadro = pdfCuadroPlano();
+  const todas = semanas.map(s => s.lunes), hoy = lunesDe(hoyLocal());
   PDF.semanas = cual === "todas" ? todas : cual === "ninguna" ? [] :
-    todas.filter(l => l >= (cual === "playoffs" ? "2026-11-02" : hoy));
+    cual === "playoffs" ? semanas.filter(s => s.dias.every(d => pdfEsPlayoffs(d.fecha, cuadro))).map(s => s.lunes) :
+    todas.filter(l => l >= hoy);
   renderPdf();
 }
 function pdfMsg(t){ const e = document.getElementById("pdfMsg"); if(e) e.textContent = t; }
@@ -15232,7 +15249,7 @@ async function pdfCompartir(i){
   }
 }
 </script>
-<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=11"><\/script>');</script>
+<script>if(ADMIN_NUEVO) document.write('<script src="admin_nuevo.js?v=12"><\/script>');</script>
 <!-- Reloj de juego y tablero fisico para la hoja digital (2 dic 2026). Solo
      actua si la mesa elige "Con reloj y tablero"; sin eso la hoja queda igual. -->
 <script src="hoja_tablero.js?v=1"></script>

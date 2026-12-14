@@ -149,7 +149,7 @@ function pendientes(){
   if(listo && puede("minuta") && HOY.minutas) mnPartidos().filter(p => !p.minuta && !porDefault(p)).forEach(p =>
     salida.push({ tipo: "minuta", et: "Minuta", t: p.local + " vs " + p.visit, d: fecha(p.fecha) + " · no tiene minuta", b: ["Ver", "minuta"] }));
   if(!STAFF && listo) SUPLANTACIONES.filter(x => x.estado === "Aplicada").forEach(x =>
-    salida.push({ tipo: "suplantacion", et: "Suplantación", t: x.equipo + " · " + x.local + " vs " + x.visit, d: "la reportó " + x.reporto + ": " + x.jugador + " (2) y " + x.capitan + " (1) · quedó por default", sup: x.id }));
+    salida.push({ tipo: "suplantacion", et: "Suplantación", t: x.equipo + " · " + x.local + " vs " + x.visit, d: "la reportó " + x.reporto + ": " + (SUP_SANCIONA ? x.jugador + " (2) y " + x.capitan + " (1)" : x.jugador) + " · quedó por default", sup: x.id }));
   if(!STAFF && listo){
     PAGOS_JP.filter(p => String(p["Estado"]).trim() === "Pendiente").forEach(p =>
       salida.push({ tipo: "pago", et: "Pago", t: p["Equipo"] + " · " + pesos(p["Monto"]), d: "capturó " + (p["Capturó"] || ""), pago: p.__fila }));

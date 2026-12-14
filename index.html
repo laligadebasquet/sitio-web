@@ -3664,7 +3664,14 @@ function mapIntegrantesCsv(rows){
 /* Los partidos de playoffs no se suman a nada del jugador ni del equipo:
    partidos jugados, puntos, asistencia y record son de temporada regular
    (Mauricio, 3 nov 2026: en la ficha del equipo ya se sumaban). */
-function esDePlayoffs(fecha){ return String(fecha || "").slice(0, 10) >= "2026-11-02"; }
+/* LA REGLA (Mauricio, 14 dic 2026): los playoffs van del primer partido a la
+   final, y con la final se acaba la temporada. Antes no tenían fin: todo lo de
+   enero 2027 contaba como playoffs y la tabla se habría quedado en ceros. Las
+   fechas son las de PLAYOFFS_CUADRO; prueba_fin_de_playoffs.js lo vigila. */
+function esDePlayoffs(fecha){
+  const f = String(fecha || "").slice(0, 10);
+  return f >= "2026-11-02" && f <= "2026-11-21";
+}
 
 function mapAsistenciaCsv(rows){
   const fechas = {}; // equipo -> jugador -> { fecha: true }
@@ -4034,7 +4041,7 @@ function renderResumenInicio(){
   const letras = letrasPlayoffs();
   /* Mauricio, 6 nov 2026: ya en playoffs la tabla general no dice nada;
      en su lugar van los cruces de la ronda que se está jugando. */
-  if(hoyISO() >= "2026-11-02"){
+  if(esDePlayoffs(hoyISO())){
     caja.innerHTML = crucesInicioHTML(cats);
     /* Con las cuatro categorías son diez cruces: si la columna no cabe en la
        pantalla, pegada arriba se le cortaba lo de abajo. */
@@ -5777,7 +5784,7 @@ function computeStandings(resultados){
   /* Solo temporada regular. Los playoffs también caen en Resultados y sin este
      corte moverían la Tabla General y el orden de los cruces femeniles. */
   const fuente = (resultados || RESULTADOS)
-    .filter(m => String(m.fecha || "") < "2026-11-02");
+    .filter(m => !esDePlayoffs(m.fecha));
   const teams = {};
   function ensure(name){
     if(!teams[name]) teams[name] = {equipo:name, pj:0, pg:0, pp:0, pf:0, pc:0};
@@ -5838,7 +5845,7 @@ function movimientoDeEquipo(equipo, ahoraTodos, filtro){
                              playoffs, y con la fecha de un partido de playoffs
                              se comparaba la tabla final contra sí misma y
                              todos los equipos salían sin movimiento. */
-                          .filter(f => f < "2026-11-02");
+                          .filter(f => !esDePlayoffs(f));
   if(!suyos.length) return { signo: "=", clase: "igual", dice: "Sin partidos con fecha" };
 
   const ultima = suyos.sort()[suyos.length - 1];
@@ -5950,7 +5957,7 @@ function computeRachas(categoria){
     categoriaDeEquipo(m.local) === cat || categoriaDeEquipo(m.visitante) === cat;
   /* Solo temporada regular, igual que la tabla y el Ranking. */
   const partidos = RESULTADOS.filter(esDeLaCat)
-    .filter(m => String(m.fecha || "") < "2026-11-02");
+    .filter(m => !esDePlayoffs(m.fecha));
 
   const bitacora = {};
   partidos.forEach(m=>{
@@ -6103,7 +6110,7 @@ function computeRachasJugadores(categoria){
 
   const filas = ESTADISTICAS.filter(e=>{
     /* Solo temporada regular, igual que el Ranking. */
-    if(String(e.fecha || "") >= "2026-11-02") return false;
+    if(esDePlayoffs(e.fecha)) return false;
     if(cat === "general") return true;
     const c = String(e.categoria || "").trim() || categoriaDeEquipo(e.equipo);
     return c === cat;
@@ -6283,7 +6290,7 @@ function anotadores(categoria){
   ESTADISTICAS.forEach(e=>{
     /* Solo temporada regular (Mauricio, 30 oct): si sumaran los playoffs, quien
        avanza juega más partidos y le gana al eliminado sin anotar más por partido. */
-    if(String(e.fecha || "") >= "2026-11-02") return;
+    if(esDePlayoffs(e.fecha)) return;
     const cat = String(e.categoria || "").trim() || categoriaDeEquipo(e.equipo);
     if(categoria && categoria !== "general" && cat !== categoria) return;
     const clave = e.equipo + "|" + e.jugador;
@@ -6728,7 +6735,7 @@ function poResolver(cat, tabla){
   const conLugar = function(n){ return n ? { nombre: n, lugar: lugarDe(n) } : null; };
   const resultado = function(x, y){
     return RESULTADOS.find(function(r){
-      if(String(r.fecha || "") < "2026-11-02") return false;
+      if(!esDePlayoffs(r.fecha)) return false;
       const l = normalizar(r.local), v = normalizar(r.visitante);
       return (l === normalizar(x) && v === normalizar(y)) || (l === normalizar(y) && v === normalizar(x));
     });
@@ -7066,7 +7073,7 @@ function partidosDePlayoffs(){
    partidos de esa categoría, conserva la última ronda de antes de esa fecha. */
 function rondaDePartido(m){
   const fecha = String(m.fecha || "").slice(0, 10);
-  if(fecha < "2026-11-02") return "";
+  if(!esDePlayoffs(fecha)) return "";
   const cat = m.categoria || categoriaDeEquipo(m.local) || categoriaDeEquipo(m.visitante);
   const suyos = partidosDePlayoffs().filter(p => p.cat === cat);
   if(!suyos.length) return "";
@@ -7162,6 +7169,9 @@ function renderConcentrado(){
    Del tabulador también salen "TEMPORADA" (el resto de la temporada: activa
    hasta la final) y "DEFINITIVA" (no vuelve a jugar: activa siempre). */
 const SANCIONES_REPORTE_DESDE = "2026-10-21";
+/* La última final. Una sanción "TEMPORADA" de antes se acaba ahí; una puesta
+   después es de la temporada que sigue y continúa activa. Sin esto, en enero
+   2027 nadie podía quedar suspendido el resto de la temporada. */
 const SANCIONES_FIN_TEMPORADA = "2026-11-21";
 
 function fechaSancionISO(v){
@@ -7191,7 +7201,7 @@ function estadoSancion(s, resultados, hoy){
     const d = new Date();
     const h = hoy || (d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2));
     return { yaPaso, dictaminada: true, partidos: p, cumplidos: 0, faltan: null,
-             activa: p === "DEFINITIVA" || h <= SANCIONES_FIN_TEMPORADA, texto: textoDeSancion(p) };
+             activa: p === "DEFINITIVA" || h <= SANCIONES_FIN_TEMPORADA || fecha > SANCIONES_FIN_TEMPORADA, texto: textoDeSancion(p) };
   }
   const partidos = Number(p);
   if(isNaN(partidos)) return nada;
