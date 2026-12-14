@@ -2743,7 +2743,7 @@ if(ADMIN_NUEVO){
         <strong style="color:#e0a63c;">Apagado no sale</strong>, aunque pase lo
         que normalmente lo dispara.
       </div>
-      <div style="margin:0 0 14px;">
+      <div id="pruebaPlayoffsCaja" style="margin:0 0 14px;">
         <input type="email" id="pruebaPlayoffsCorreo" value="oliverrmz15@gmail.com" aria-label="Correo para la prueba" style="max-width:260px;margin-bottom:6px;">
         <button class="btn-sec" id="pruebaPlayoffsBtn" onclick="probarCorreosPlayoffs()">Mandar prueba de playoffs</button>
         <span id="pruebaPlayoffsAviso" style="margin-left:8px;font-size:13px;color:var(--text-soft);"></span>
@@ -3122,11 +3122,15 @@ const LIGAS = {
                  final y la letra es B o C, al revés que en el Gante. */
               categorias: ["Juvenil B Varonil", "Juvenil B Femenil", "Juvenil C Varonil", "Juvenil C Femenil"],
               sedes: ["Academia Jaguares"],
+              /* En la copa no son playoffs, es la ELIMINATORIA: el domingo
+                 (Mauricio, 14 dic 2026). El sábado son los grupos. Igual que en
+                 su backend y su página; se cambia con cada copa. */
+              eliminatoria: { desde: "2027-02-21", hasta: "2027-02-21" },
               clubNombre: "Academia Jaguares", clubSubtitulo: "Monterrey",
               ligaNombreCedula: "La Copa de Basquet",
               marca: { palabra: "Copa", nombre: "La Copa de Basquet", sitio: "lacopadebasquet.com",
                        logo: "https://lacopadebasquet.com/logo.png", lugar: "Academia Jaguares",
-                       hashtag: "#LaCopaDeBasquet",
+                       hashtag: "#LaCopaDeBasquet", playoffs: "Eliminatoria",
                        /* El equipo lo inscribe un coach, sin sub-capitán. En el Sheet
                           la columna se sigue llamando "Capitán / Sub-capitán": solo
                           cambia lo que se lee (Mauricio, 14 dic 2026). */
@@ -3157,7 +3161,7 @@ Object.keys(LIGAS[LIGA_ACTUAL]).forEach(k => { if(k !== "nombre" && k !== "marca
 const MARCA = Object.assign({
   palabra: "Liga", nombre: "La Liga de Basquet", sitio: "laligadebasquet.com",
   logo: "logo-liga-800.png", lugar: "Gante San Pedro", hashtag: "#LaLigaDeBasquet",
-  capitan: "Capitán", columnaCapitan: "Capitán / Sub-capitán"
+  capitan: "Capitán", columnaCapitan: "Capitán / Sub-capitán", playoffs: "Playoffs"
 }, LIGAS[LIGA_ACTUAL].marca || {});
 // "la liga" / "la copa" dentro de una frase.
 function laMarca(){ return "la " + MARCA.palabra.toLowerCase(); }
@@ -3170,6 +3174,9 @@ function ponerMarca(){
   document.title = "Admin | " + MARCA.nombre;
   const h1 = document.querySelector(".topbar-inner h1");
   if(h1) h1.innerHTML = 'ADMIN<span class="accent-dot">.</span>' + MARCA.palabra.toUpperCase();
+  // Esa prueba manda cédulas con equipos y fechas del Gante.
+  const prueba = document.getElementById("pruebaPlayoffsCaja");
+  if(prueba) prueba.style.display = "none";
   document.querySelectorAll("[data-marca]").forEach(n => {
     const k = n.getAttribute("data-marca");
     n.textContent = k === "la" ? laMarca() : k === "cap" ? elCapitan() : MARCA[k];
@@ -12910,7 +12917,7 @@ function simPintar(){
     campo("fieles", "Equipos con fidelidad") + campo("descFiel", "Descuento fidelidad ($)") +
     campo("otros", "Otros ingresos (patrocinios…)");
   document.getElementById("simPartidos").innerHTML =
-    campo("partidosPorEquipo", "Partidos por equipo") + campo("playoffs", "Partidos de playoffs") +
+    campo("partidosPorEquipo", "Partidos por equipo") + campo("playoffs", "Partidos de " + MARCA.playoffs.toLowerCase()) +
     campo("porDia", "Partidos por día (promedio)", "0.1") + campo("semanas", "Semanas con partidos");
   document.getElementById("simGastos").innerHTML = `<div class="cruces-scroll"><table class="fin-tabla">
     <tr><th style="text-align:left;">Gasto</th><th style="text-align:left;">Monto</th><th style="text-align:left;">Se paga</th><th class="n" style="text-align:right;">Total</th><th></th></tr>` +
@@ -14856,6 +14863,8 @@ const PLAYOFFS_TEMPORADA = "Agosto 2026";   // de qué temporada es PLAYOFFS_CUA
 /* LA REGLA: los playoffs van del primer partido del cuadro a su final. Antes y
    después es ROL DE PARTIDOS, y sin cuadro no hay playoffs. */
 function pdfEsPlayoffs(fecha, cuadro){
+  const el = CONFIG.eliminatoria;   // la copa: sin cuadro, con su domingo
+  if(el) return fecha >= el.desde && fecha <= el.hasta;
   const fechas = cuadro.map(p => p.fecha).sort();
   return !!fechas.length && fecha >= fechas[0] && fecha <= fechas[fechas.length - 1];
 }
@@ -14887,6 +14896,7 @@ function pdfCuadroPlano(){
 function pdfRonda(m, cuadro){
   const fecha = String(m.fecha).slice(0, 10);
   const suyos = cuadro.filter(p => p.categoria === m.categoria).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  if(CONFIG.eliminatoria) return pdfEsPlayoffs(fecha, cuadro) ? MARCA.playoffs : "";
   if(!suyos.length || !pdfEsPlayoffs(fecha, cuadro)) return "";
   const hasta = suyos.filter(p => p.fecha <= fecha);
   return (hasta.length ? hasta[hasta.length - 1] : suyos[0]).ronda;
@@ -14941,7 +14951,7 @@ function pdfTitulo(semanas){
   const quien = PDF.equipo || (PDF.categoria !== "todas" ? PDF.categoria.toUpperCase() : "");
   const cuadro = pdfCuadroPlano();
   const playoffs = semanas.length && semanas.every(s => s.dias.every(d => pdfEsPlayoffs(d.fecha, cuadro)));
-  return (playoffs ? "ROL DE PLAYOFFS" : "ROL DE PARTIDOS") + (quien ? " · " + quien : "");
+  return (playoffs ? "ROL DE " + MARCA.playoffs.toUpperCase() : "ROL DE PARTIDOS") + (quien ? " · " + quien : "");
 }
 function pdfArchivoBase(semanas){
   return pdfTitulo(semanas).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
@@ -15142,7 +15152,7 @@ const PDF_REDES = [
   { nombre: "WhatsApp",  dice: "PDF",                   tipo: "pdf", abrir: "https://wa.me/?text=", etiqueta: "" },
   { nombre: "Instagram", dice: "Publicación 1080×1350", an: 1080, al: 1350, abrir: "https://www.instagram.com/", etiqueta: MARCA.hashtag + " #Basquetbol " + (LIGA_ACTUAL === "gante" ? "#SanPedro" : "#Monterrey") },
   { nombre: "Historia",  dice: "Instagram y Facebook 1080×1920", an: 1080, al: 1920, abrir: "https://www.instagram.com/", etiqueta: "" },
-  { nombre: "TikTok",    dice: "Vertical 1080×1920",    an: 1080, al: 1920, abrir: "https://www.tiktok.com/upload", etiqueta: "#basquetbol #sanpedro #playoffs" },
+  { nombre: "TikTok",    dice: "Vertical 1080×1920",    an: 1080, al: 1920, abrir: "https://www.tiktok.com/upload", etiqueta: LIGA_ACTUAL === "gante" ? "#basquetbol #sanpedro #playoffs" : "#basquetbol #monterrey" },
   { nombre: "Facebook",  dice: "Publicación 1080×1350", an: 1080, al: 1350, abrir: "https://www.facebook.com/", etiqueta: "" },
   { nombre: "X",         dice: "Publicación 1080×1350", an: 1080, al: 1350, abrir: "https://x.com/intent/post?text=", etiqueta: "#LaLigaDeBasquet" },
   { nombre: "YouTube",   dice: "Comunidad 1080×1080",   an: 1080, al: 1080, abrir: "https://studio.youtube.com/", etiqueta: "" }
