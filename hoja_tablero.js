@@ -257,8 +257,21 @@ function enviar(forzar){
 
 /* ---------- Conectar / desconectar la caja ---------- */
 var tieneSerial = !!navigator.serial, tieneUSB = !!navigator.usb;
-var esAndroid = /Android/i.test(navigator.userAgent);
+/* 17 dic 2026: en la Compaq, Chrome estaba en "Version para computadora" y
+   su navegador se presenta como Linux de escritorio, sin "Android". La hoja
+   abria primero la ventana de puerto en serie, que en Android no ve la caja,
+   y habia que Cancelar y tocar Conectar otra vez. Ahora: Linux con pantalla
+   tactil (y no Chromebook) cuenta como Android, y ademas se recuerda el
+   camino que si conecto en esta tableta y se usa primero la proxima vez. */
+var ua = navigator.userAgent || '';
+var esAndroid = /Android/i.test(ua) ||
+  (/Linux/i.test(ua) && !/CrOS/i.test(ua) && (navigator.maxTouchPoints || 0) > 0);
 var orden = (esAndroid ? ['usb', 'serial'] : ['serial', 'usb']).filter(function(m){ return m === 'usb' ? tieneUSB : tieneSerial; });
+var MODO_KEY = 'hdTablero.modo';
+try {
+  var modoBueno = localStorage.getItem(MODO_KEY);
+  if (modoBueno && orden.indexOf(modoBueno) > 0){ orden.splice(orden.indexOf(modoBueno), 1); orden.unshift(modoBueno); }
+} catch(e){}
 async function conectar(){
   if (!orden.length){ aviso('Este navegador no puede hablar con la caja. Usa Chrome en la tableta.'); return; }
   if (!F){
@@ -273,6 +286,7 @@ async function conectar(){
     aviso((e && e.name === 'NotFoundError' ? 'No se escogió ninguna caja' : 'No se conectó: ' + (e && e.message)) + (otro ? '. Toca Conectar otra vez.' : ''));
     return;
   }
+  try { localStorage.setItem(MODO_KEY, modo); } catch(e){}
   puertos.push(p); aviso('Tablero conectado'); pintar(); enviar(true);
 }
 async function desconectar(){
@@ -491,7 +505,7 @@ css.textContent =
   '.hdt-op.on{border-color:#1fa84a;background:#eaf8ee;box-shadow:0 0 0 2px #1fa84a inset}';
 document.head.appendChild(css);
 
-window.__hdt = { usar: function(v){ elegirModo(!!v); }, activo: function(){ return activo(); }, R: function(){ return asegurarR(); }, puertos: function(){ return puertos.length; }, formato: function(){ return !!F; },
+window.__hdt = { usar: function(v){ elegirModo(!!v); }, orden: function(){ return orden.slice(); }, activo: function(){ return activo(); }, R: function(){ return asegurarR(); }, puertos: function(){ return puertos.length; }, formato: function(){ return !!F; },
                  ponFormato: function(f){ if (formatoValido(f)) F = f; return !!F; }, ms: function(){ return msTablero(); } };
 if (HD) window.hdRender();
 })();
