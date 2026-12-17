@@ -144,20 +144,37 @@ async function abrirWebUSB(){
 /* =====================================================================
    3) FORMATO: de Apps Script (con clave) y copia en la tableta
    ===================================================================== */
-var COPIA = 'hdTablero.formato', pidiendo = false, ultimoIntento = 0;
+var COPIA = 'hdTablero.formato', pidiendo = false, ultimoIntento = 0, motivoFormato = '';
 try { var c0 = JSON.parse(localStorage.getItem(COPIA) || 'null'); if (formatoValido(c0)) F = c0; } catch(e){}
-function pedirFormato(){
+// Por que no hay formato, en palabras de la mesa (2026-12-17: en la Compaq solo
+// salia "todavia no llega" y no se sabia la causa). Lo que dice Apps Script se
+// traduce; cualquier otra cosa se muestra tal cual.
+function traducirMotivo(m){
+  m = String(m || '');
+  if (/no autorizado/i.test(m)) return 'El servidor no reconoce tu sesión (¿se bloqueó la hoja?). Escribe tu clave otra vez y toca Conectar.';
+  if (/no le toca/i.test(m)) return m + ' Pide que le den permiso de cédulas, o entra con la clave de admin.';
+  if (/TABLERO_FORMATO/.test(m)) return 'Falta la configuración del tablero en el servidor (propiedad TABLERO_FORMATO). Avísale a Mauricio.';
+  if (/failed to fetch|network|HTTP|contactar|load failed/i.test(m)) return 'No hubo respuesta del servidor (internet). Toca Conectar otra vez.';
+  return 'No llegó la configuración: ' + m;
+}
+// forzar = lo pide aunque haya pedido hace poco (cada toque en Conectar vuelve a intentar).
+function pedirFormato(forzar){
   // Se pide antes de conectar porque Chrome solo deja abrir la ventana de la
   // caja dentro del toque; si primero esperaramos a internet, se pierde.
-  if (pidiendo || Date.now() - ultimoIntento < 60000 || typeof postAppsScript !== 'function') return;
-  var hayClave = (typeof CONFIG !== 'undefined' && CONFIG.adminPassword) || (typeof STAFF !== 'undefined' && STAFF);
-  if (!hayClave) return;
-  pidiendo = true; ultimoIntento = Date.now();
+  if (pidiendo || typeof postAppsScript !== 'function') return;
+  if (!forzar && Date.now() - ultimoIntento < 60000) return;
+  var hayClave = (typeof CONFIG !== 'undefined' && CONFIG.adminPassword) || (typeof STAFF !== 'undefined' && STAFF && STAFF.clave);
+  if (!hayClave){ motivoFormato = 'Tu sesión no tiene la clave (¿se bloqueó la hoja?). Escribe tu clave y toca Conectar otra vez.'; return; }
+  pidiendo = true; ultimoIntento = Date.now(); motivoFormato = '';
   postAppsScript({ action: 'leerFormatoTablero', clave: CONFIG.adminPassword }).then(function(d){
     var t = d && d.formato, f = null;
     try { f = JSON.parse(t); } catch(e){}
-    if (formatoValido(f)){ F = f; try { localStorage.setItem(COPIA, t); } catch(e){} pintar(); }
-  }).catch(function(){ /* sin internet: queda la copia */ }).then(function(){ pidiendo = false; });
+    if (formatoValido(f)){ F = f; motivoFormato = ''; try { localStorage.setItem(COPIA, t); } catch(e){} pintar(); if (forzar) aviso('Listo: llegó la configuración del tablero. Toca Conectar.'); }
+    else motivoFormato = 'La configuración del tablero llegó incompleta del servidor. Avísale a Mauricio.';
+  }).catch(function(e){ motivoFormato = traducirMotivo(e && e.message); }).then(function(){
+    pidiendo = false;
+    if (forzar && !F) aviso(motivoFormato || 'No llegó la configuración del tablero. Toca Conectar otra vez.');
+  });
 }
 
 /* =====================================================================
@@ -244,7 +261,11 @@ var esAndroid = /Android/i.test(navigator.userAgent);
 var orden = (esAndroid ? ['usb', 'serial'] : ['serial', 'usb']).filter(function(m){ return m === 'usb' ? tieneUSB : tieneSerial; });
 async function conectar(){
   if (!orden.length){ aviso('Este navegador no puede hablar con la caja. Usa Chrome en la tableta.'); return; }
-  if (!F){ pedirFormato(); aviso('Todavía no llega la configuración del tablero (hace falta internet la primera vez). Intenta en unos segundos.'); return; }
+  if (!F){
+    pedirFormato(true);
+    aviso(motivoFormato && !pidiendo ? motivoFormato : 'Pidiendo la configuración del tablero al servidor… (solo la primera vez, con internet)');
+    return;
+  }
   var modo = orden[0], p = null;
   try { p = modo === 'usb' ? await abrirWebUSB() : await abrirWebSerial(); }
   catch(e){
@@ -437,7 +458,7 @@ var tAviso = null;
 function aviso(txt){
   var t = document.querySelector('.hdt-toast');
   if (!t){ t = document.createElement('div'); t.className = 'hdt-toast'; document.body.appendChild(t); }
-  t.textContent = txt; t.classList.add('ver'); clearTimeout(tAviso); tAviso = setTimeout(function(){ t.classList.remove('ver'); }, 3200);
+  t.textContent = txt; t.classList.add('ver'); clearTimeout(tAviso); tAviso = setTimeout(function(){ t.classList.remove('ver'); }, Math.max(3200, String(txt).length * 70));
 }
 
 var css = document.createElement('style');
