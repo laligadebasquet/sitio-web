@@ -12590,7 +12590,7 @@ function totalGastosVariables(){
 /* Lo cobrado de verdad: la suma de la hoja Pagos. */
 function finCobranza(){
   const cobrado = (PAGOS || []).reduce((n,p)=>n + (Number(p.monto) || 0), 0);
-  const cuotas  = (INSCRIPCIONES || []).reduce((n,i)=>n + (Number(i.cuota) || 0), 0);
+  const cuotas  = (INSCRIPCIONES || []).reduce((n,i)=>n + (cuotaDe(i.equipo) || 0), 0);  // en la copa, por jugador
   const falta   = Math.max(0, cuotas - cobrado);
   const equiposPagados = new Set((PAGOS || []).map(p=>nombreEquipo(p.equipo)));
   return {
@@ -12728,8 +12728,8 @@ function finNumeros(){
   const egresos    = arbitraje + video + renta + coordinador + trofeos + variables;
 
   // Lo que entra: la cuota que tú le pusiste a cada equipo.
-  const ingresos = INSCRIPCIONES.reduce((s,i)=>s + (Number(i.cuota) || 0), 0);
-  const sinCuota = INSCRIPCIONES.filter(i=>!Number(i.cuota)).length;
+  const ingresos = INSCRIPCIONES.reduce((s,i)=>s + (cuotaDe(i.equipo) || 0), 0);   // en la copa, por jugador
+  const sinCuota = INSCRIPCIONES.filter(i=>!cuotaDe(i.equipo)).length;
 
   return { cfg, p, dias, arbitraje, video, renta, coordinador, trofeos, variables,
            egresos, ingresos, sinCuota };
@@ -13838,13 +13838,55 @@ function mapInscripcionesCsv(rows){
 /* "Sube a $9,500 si no liquida antes de su primer partido". */
 function cuotaSube(equipo, pagado){
   const i = INSCRIPCIONES.find(x => x.equipo === equipo);
+  if(LIGA_ACTUAL === "prepas" && i && !(Number(i.cuota) > 0)){
+    const c = cuotaCopa(equipo), P = COPA_PRECIO;
+    const quien = c.enRoster < P.minimo ? `${c.jugadores} jugadores (mínimo; lleva ${c.enRoster})` : `${c.jugadores} jugadores`;
+    const sube = !c.yaSubio && pagado < c.total && c.siSube > c.total
+      ? ` · ${pesos(c.siSube)} si no paga antes del 1 feb` : "";
+    return `<div style="font-size:11px;color:#888;margin-top:3px;">${quien} a ${pesos(c.yaSubio ? P.normal : P.pronto)}${sube}</div>`;
+  }
   if(!i || !i.cuotaNormal || i.cuotaNormal <= i.cuota || pagado >= i.cuota) return "";
   return `<div style="font-size:11px;color:#888;margin-top:3px;">${pesos(i.cuotaNormal)} después de su primer partido</div>`;
 }
 function cuotaDe(equipo){
   const insc = INSCRIPCIONES.find(i=>i.equipo === equipo);
   const puesta = insc && Number(insc.cuota);
-  return puesta > 0 ? puesta : 0;
+  if(puesta > 0) return puesta;            // la que se puso a mano siempre gana (un trato distinto)
+  return LIGA_ACTUAL === "prepas" && insc ? cuotaCopa(equipo).total : 0;
+}
+
+/* PRECIO DE LA COPA (Mauricio, 21 dic 2026). En la copa no hay cuota por
+   equipo como en la liga: se paga por jugador. $800 si se paga a más tardar
+   el domingo 31 de enero de 2027 y $1,000 del 1 al 14 de febrero (último día
+   de pago). Cada equipo paga mínimo 8 jugadores y puede tener máximo 12; el
+   que juega en un equipo de B y en otro de C paga en los dos, por eso se
+   cuenta el roster de CADA equipo y no a la persona.
+   Lo pagado a más tardar el 31 de enero cubre jugadores a $800; lo que falte
+   después se cobra a $1,000. Antes del 1 de febrero todo se cuenta a $800.
+   Antes el Admin de la copa dejaba a todos en "Sin cuota" (la columna Cuota
+   no existe en su hoja) y el backend heredado habría puesto $9,000/$9,500
+   de la liga. */
+const COPA_PRECIO = { pronto: 800, normal: 1000, limite: "2027-01-31", ultimoDia: "2027-02-14", minimo: 8, maximo: 12 };
+/* La fecha del pago como AAAA-MM-DD, venga como venga del Sheet. */
+function fechaPagoISO(p){
+  const s = String(p && p.fecha || "").trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m) return m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0");
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if(m) return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
+  return "";   // sin fecha legible: no se le da el precio de pronto pago
+}
+function cuotaCopa(equipo){
+  const c = COPA_PRECIO;
+  const enRoster = (ROSTERS[equipo] || ROSTERS[nombreEquipo(equipo)] || []).length;
+  const jugadores = Math.max(c.minimo, Math.min(c.maximo, enRoster));
+  const pagadoPronto = PAGOS.filter(p => p.equipo === equipo && fechaPagoISO(p) && fechaPagoISO(p) <= c.limite)
+                            .reduce((n, p) => n + montoDePago(p.monto), 0);
+  const cubiertos = Math.min(jugadores, pagadoPronto / c.pronto);
+  const yaSubio = hoyLocal() > c.limite;
+  const total = Math.round(cubiertos * c.pronto + (jugadores - cubiertos) * (yaSubio ? c.normal : c.pronto));
+  return { jugadores, enRoster, total, yaSubio,
+           siSube: Math.round(cubiertos * c.pronto + (jugadores - cubiertos) * c.normal) };
 }
 
 let PAGOS_FILTRO = "todos";
