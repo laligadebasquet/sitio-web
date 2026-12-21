@@ -13890,7 +13890,7 @@ function cuotaSube(equipo, pagado){
   const i = INSCRIPCIONES.find(x => x.equipo === equipo);
   if(LIGA_ACTUAL === "prepas" && i && !(Number(i.cuota) > 0)){
     const c = cuotaCopa(equipo), P = COPA_PRECIO;
-    const quien = c.enRoster < P.minimo ? `${c.jugadores} jugadores (mínimo; lleva ${c.enRoster})` : `${c.jugadores} jugadores`;
+    const quien = c.jugadores === 1 ? "1 jugador" : `${c.jugadores} jugadores`;
     const sube = !c.yaSubio && pagado < c.total && c.siSube > c.total
       ? ` · ${pesos(c.siSube)} si no paga antes del 1 feb` : "";
     return `<div style="font-size:11px;color:#888;margin-top:3px;">${quien} a ${pesos(c.yaSubio ? P.normal : P.pronto)}${sube}</div>`;
@@ -13908,7 +13908,7 @@ function cuotaDe(equipo){
 /* PRECIO DE LA COPA (Mauricio, 21 dic 2026). En la copa no hay cuota por
    equipo como en la liga: se paga por jugador. $800 si se paga a más tardar
    el domingo 31 de enero de 2027 y $1,000 del 1 al 14 de febrero (último día
-   de pago). Cada equipo paga mínimo 8 jugadores y puede tener máximo 12; el
+   de pago). Cada equipo paga solo los jugadores que tenga dados de alta (máximo 12); el
    que juega en un equipo de B y en otro de C paga en los dos, por eso se
    cuenta el roster de CADA equipo y no a la persona.
    Lo pagado a más tardar el 31 de enero cubre jugadores a $800; lo que falte
@@ -13916,7 +13916,9 @@ function cuotaDe(equipo){
    Antes el Admin de la copa dejaba a todos en "Sin cuota" (la columna Cuota
    no existe en su hoja) y el backend heredado habría puesto $9,000/$9,500
    de la liga. */
-const COPA_PRECIO = { pronto: 800, normal: 1000, limite: "2027-01-31", ultimoDia: "2027-02-14", minimo: 8, maximo: 12 };
+const COPA_PRECIO = { pronto: 800, normal: 1000, limite: "2027-01-31", ultimoDia: "2027-02-14", maximo: 12 };
+/* Ya no hay mínimo de 8 pagados (Mauricio, 21 dic 2026, "4 ok"): se recomienda
+   traer 8, pero un equipo de 6 paga 6. Antes se cobraban 8 aunque trajera menos. */
 /* La fecha del pago como AAAA-MM-DD, venga como venga del Sheet. */
 function fechaPagoISO(p){
   const s = String(p && p.fecha || "").trim();
@@ -13929,7 +13931,7 @@ function fechaPagoISO(p){
 function cuotaCopa(equipo){
   const c = COPA_PRECIO;
   const enRoster = (ROSTERS[equipo] || ROSTERS[nombreEquipo(equipo)] || []).length;
-  const jugadores = Math.max(c.minimo, Math.min(c.maximo, enRoster));
+  const jugadores = Math.min(c.maximo, enRoster);
   const pagadoPronto = PAGOS.filter(p => p.equipo === equipo && fechaPagoISO(p) && fechaPagoISO(p) <= c.limite)
                             .reduce((n, p) => n + montoDePago(p.monto), 0);
   const cubiertos = Math.min(jugadores, pagadoPronto / c.pronto);
