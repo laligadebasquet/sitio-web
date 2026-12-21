@@ -7205,6 +7205,17 @@ function edClave(m){ return [m.jornada, m.local, m.visit].join("|"); }
 
 const PUNTOS_POR_DEFAULT = 20;
 
+/* LLEGADA TARDE EN LA COPA (Mauricio, 21 dic 2026). Hay 10 minutos de
+   gracia. Si un equipo completa 4 jugadores entre el minuto 10 y el 20, el
+   partido empieza en el 2º cuarto y el que llegó a tiempo arranca con 10
+   puntos a favor; del minuto 20 en adelante es default 20 - 0.
+   Los 10 puntos son DEL EQUIPO, como los del default: se guardan en
+   HD.retardo (el lado que llegó a tiempo) y hdPuntosCuarto los suma al C1.
+   No van a "puntos pendientes" a propósito: esos detienen la cédula hasta
+   que alguien diga quién los metió, y estos no los metió nadie. */
+const PUNTOS_RETARDO = 10;
+function hdHayRetardo(){ return LIGA_ACTUAL === "prepas"; }   // la liga no tiene esta regla
+
 function rosterDeEquipo(equipo){
   return (ROSTERS[equipo] || ROSTERS[nombreEquipo(equipo)] || [])
     .map(j => typeof j === "string" ? j : j.nombre)
@@ -8704,7 +8715,8 @@ function hdCuadrarTriples(j){
   return j.triples;
 }
 function hdPuntosCuarto(p, lado, c){
-  return p.jugadores[lado].reduce((s,j)=>s + (j.q[c] || 0), 0) + (p.pendientes[lado][c] || 0);
+  return p.jugadores[lado].reduce((s,j)=>s + (j.q[c] || 0), 0) + (p.pendientes[lado][c] || 0) +
+         (c === 1 && p.retardo === lado ? PUNTOS_RETARDO : 0);
 }
 function hdTotal(p, lado){
   return HD_PERIODOS.reduce((s,c)=>s + hdPuntosCuarto(p, lado, c), 0);
@@ -8845,7 +8857,8 @@ function hdQuitarDeMinuta(c, lado, nombre){
    canastas siguientes deja de cuadrar, así que se vuelven a calcular todos
    desde el principio. */
 function hdRecalcularMarcadoresMinuta(){
-  let l = 0, v = 0;
+  // Con llegada tarde el partido arranca 10 - 0 (o 0 - 10), no 0 - 0.
+  let l = HD.retardo === "local" ? PUNTOS_RETARDO : 0, v = HD.retardo === "visit" ? PUNTOS_RETARDO : 0;
   hdMinuta().forEach(function (x) {
     if(x.lado === "local") l += x.pts; else v += x.pts;
     x.ml = l; x.mv = v;
@@ -8918,8 +8931,11 @@ function hdMitadActual(){
 }
 
 function hdTiemposFueraTope(mitad){
-  if(mitad === "primera") return 2;
-  if(mitad === "segunda") return 3;
+  /* Con llegada tarde (copa, Mauricio 21 dic 2026) el partido empieza en el
+     2º cuarto: cada equipo tiene 1 en la primera mitad y 2 en la segunda. */
+  const tarde = !!(HD && HD.retardo);
+  if(mitad === "primera") return tarde ? 1 : 2;
+  if(mitad === "segunda") return tarde ? 2 : 3;
   return mitad === "extra1" ? 1 : 0;   // 2º tiempo extra en adelante: ninguno
 }
 
@@ -9304,6 +9320,19 @@ function hdPrevioHTML(){
     </div>
   </div>`;
 
+  if(hdHayRetardo()) html += `<div class="card ed-default">
+    <h3 style="margin:0 0 6px 0;">¿Un equipo llegó tarde?</h3>
+    <p class="hd-previo-nota" style="margin:0 0 10px 0;">
+      Si completó ${HD_MINIMO_PARA_INICIAR} jugadores <strong>entre el minuto 10 y el 20</strong>, el partido
+      empieza en el <strong>2º cuarto</strong> y el otro equipo arranca con <strong>${PUNTOS_RETARDO} puntos</strong>.
+      Del minuto 20 en adelante es default (arriba).</p>
+    <div class="ed-default-btns">
+      <span class="ed-default-pre">Llegó tarde:</span>
+      <button class="mini-btn ed-default-btn" onclick="hdIniciarPartido('local')">${HD.local}</button>
+      <button class="mini-btn ed-default-btn" onclick="hdIniciarPartido('visit')">${HD.visit}</button>
+    </div>
+  </div>`;
+
   return html;
 }
 
@@ -9352,8 +9381,10 @@ async function hdPorDefault(ganador){
 }
 
 /* Arranca el partido: de aquí en adelante ya sale la pantalla de captura. */
-function hdIniciarPartido(){
+/* `tarde` = el lado que llegó tarde ("local"/"visit"), solo en la copa. */
+function hdIniciarPartido(tarde){
   if(!HD || hdYaInicio()) return;
+  if(tarde && !hdHayRetardo()) return;
 
   /* Nadie prendido sin número: si no, no se avanza (Mauricio, 1 dic 2026). */
   const sinNum = ["local","visit"].flatMap(lado => hdSinNumero(lado).map(x => ({ lado, i: x.i, nombre: x.j.nombre })));
@@ -9407,9 +9438,19 @@ function hdIniciarPartido(){
      presentes y ahí se prenden en verde los cinco de cada equipo (14 oct
      2026). La asistencia sigue saliendo de pisar la cancha (hdAsistio). */
 
+  if(tarde){
+    const favor = tarde === "local" ? "visit" : "local";
+    if(!confirm("Llegó tarde " + HD[tarde] + ".\n\n" +
+                "· El partido empieza en el 2º cuarto.\n" +
+                "· " + HD[favor] + " arranca con " + PUNTOS_RETARDO + " puntos (van al 1er cuarto, son del equipo).\n\n" +
+                "Así queda " + HD.local + " " + (favor === "local" ? PUNTOS_RETARDO : 0) + " — " +
+                (favor === "visit" ? PUNTOS_RETARDO : 0) + " " + HD.visit + ".\n\n¿Arrancar así?")) return;
+    HD.retardo = favor;
+  }
+
   HD.iniciado = true;
-  HD.cuarto = 1;
-  HD.cuartoMax = 1;
+  HD.cuarto = tarde ? 2 : 1;          // con llegada tarde, el 1er cuarto ya no se juega
+  HD.cuartoMax = HD.cuarto;
   if(!HD.arranco) HD.arranco = hdAhoraHM();
   hdArrancarReloj();
   hdGuardarRespaldo();
@@ -9578,6 +9619,13 @@ function hdRender(){
         ni el marcador, ni las estadísticas, ni se toca el rol de partidos.
       </div>
     </div>`;
+  }
+
+  if(HD.retardo){
+    const tarde = HD.retardo === "local" ? HD.visit : HD.local;
+    html += `<div class="card" style="border-left-color:#e0a63c;"><div class="hd-previo-nota" style="margin:0;">
+      Llegó tarde <strong>${tarde}</strong>: se empezó en el 2º cuarto y
+      <strong>${HD[HD.retardo]}</strong> trae ${PUNTOS_RETARDO} puntos del 1er cuarto.</div></div>`;
   }
 
   // Marcador
@@ -10291,6 +10339,8 @@ async function hdFinalizar(){
     tfVisit: (HD.tiemposFuera.visit.primera || 0) + (HD.tiemposFuera.visit.segunda || 0),
     arranco: HD.arranco || "", termino: HD.termino,
     duracion: hdDuracionMin(HD.arranco, HD.termino),
+    // Llegada tarde (copa): quién recibió los 10 puntos del 1er cuarto.
+    retardo: HD.retardo ? { equipo: HD[HD.retardo], puntos: PUNTOS_RETARDO } : null,
     jugadas: (HD.jugadas || []).map(x=>({
       c: x.c, lado: x.lado, nombre: x.nombre, jersey: x.jersey,
       pts: x.pts, ml: x.ml, mv: x.mv,
