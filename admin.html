@@ -4352,14 +4352,28 @@ function mapRolCsv(rows){
   }));
 }
 
+/* El número que cada quien puso al darse de alta (copa, 21 dic 2026: columna
+   "Número de Jersey" en Integrantes). La hoja digital lo usa cuando el
+   jugador todavía no tiene partidos: así la mesa ya no escribe números, solo
+   prende a los que llegaron. La liga no tiene esa columna y queda vacío. */
+let JERSEY_ALTA = {};
+function claveJersey(equipo, nombre){
+  const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  return norm(equipo) + "|" + norm(nombre);
+}
+
 function mapIntegrantesCsv(rows){
   const rosters = {};
   TRAYECTORIAS = {};
+  JERSEY_ALTA = {};
   rows.filter(r=>r["Nombre Completo"]).forEach(r=>{
     const equipo = nombreEquipo(r["Equipo"]);
     if(!rosters[equipo]) rosters[equipo] = [];
     const nom = nombreJugador(r["Nombre Completo"], r["Apellido"]);
     rosters[equipo].push(nom);
+    // Tal cual lo escribió ("00" no es "0"); el apóstrofo es el que pone el Sheet para guardarlo como texto.
+    const num = String(r["Número de Jersey"] == null ? "" : r["Número de Jersey"]).replace(/^'/, "").trim();
+    if(num) JERSEY_ALTA[claveJersey(equipo, nom)] = num;
     if(Array.isArray(r["Trayectoria"]) && r["Trayectoria"].length) TRAYECTORIAS[equipo + "|" + nom] = r["Trayectoria"];
   });
   return rosters;
@@ -7979,7 +7993,9 @@ function hdJerseyHabitual(equipo, nombre){
     if(!ultima[n] || f > ultima[n]) ultima[n] = f;
   });
   const nums = Object.keys(cuenta);
-  if(!nums.length) return "";
+  /* Sin partidos todavía: el del alta, si lo puso (copa). Si ya jugó, manda
+     el último que usó en la cancha, por si cambió de jersey. */
+  if(!nums.length) return JERSEY_ALTA[claveJersey(equipo, nombre)] || "";
   /* El último que usó, no el que más (Mauricio, 1 dic 2026: "el número que
      vaya usando"): quien cambia del 10 al 23 ya sale con el 23. Solo cuenta
      esta temporada: en el primer partido nadie trae número, porque pudieron
