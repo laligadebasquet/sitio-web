@@ -3120,7 +3120,7 @@ const LIGAS = {
               /* Escritas igual que en COPA_CATEGORIAS_ de su backend (Mauricio, 14
                  dic 2026): con otro nombre rechaza el equipo. Aquí la rama va al
                  final y la letra es B o C, al revés que en el Gante. */
-              categorias: ["Juvenil B Varonil", "Juvenil B Femenil", "Juvenil C Varonil", "Juvenil C Femenil"],
+              categorias: ["Juvenil Mayor Varonil", "Juvenil Mayor Femenil", "Juvenil Menor Varonil", "Juvenil Menor Femenil"],  // antes Juvenil B y C; Mauricio las renombró el 22 dic 2026 y el backend v12 traduce los nombres viejos
               sedes: ["Academia Jaguares"],
               /* En la copa no son playoffs, es la ELIMINATORIA: el domingo
                  (Mauricio, 14 dic 2026). El sábado son los grupos. Igual que en
@@ -6220,7 +6220,7 @@ function fotoRolISO(a, m, d){
 }
 
 /* Se busca con las categorías de la liga abierta. Antes estaba fijo "varonil o
-   femenil y luego A o B", y "Juvenil B Varonil" de la copa no se reconocía. */
+   femenil y luego A o B", y "Juvenil Mayor Varonil" de la copa no se reconocía. */
 function fotoRolReCategoria(banderas){
   return new RegExp("\\b(" + CONFIG.categorias.map(c => c.split(/\s+/).join("\\s*")).join("|") + ")\\b", banderas);
 }
@@ -10465,7 +10465,7 @@ let ALTA_INE = { frente: "", reverso: "" };
 
 /* Las cuatro categorías de la liga, siempre en este orden (Mauricio:
    "nada más son cuatro categorías", no categoría y fuerza por separado). */
-// Las de la liga que esté abierta: Jaguares trae Varonil y Femenil; la copa, Juvenil B y C por rama (14 dic 2026).
+// Las de la liga que esté abierta: Jaguares trae Varonil y Femenil; la copa, Juvenil Mayor y Menor por rama (14 dic 2026; renombradas el 22 dic).
 const ALTA_CATEGORIAS = CONFIG.categorias.slice();
 
 function renderAltas(){
@@ -12447,6 +12447,7 @@ const CATEGORIAS_LIGA = LIGA_ACTUAL === "gante" ? ["Femenil A", "Varonil A", "Fe
 
 function selectorCategoriaEquipo(equipo, categoria){
   // "Juvenil C Femenil" no cabía y se leía "Juvenil C Feme": más ancho el menú.
+  // "Juvenil Menor Femenil" (22 dic 2026) mide ~160px con flecha: los 170px de abajo alcanzan.
   const eq = String(equipo).replace(/"/g, "&quot;");
   const actual = String(categoria || "");
   const opciones = CATEGORIAS_LIGA.map(c =>
