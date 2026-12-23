@@ -1172,6 +1172,24 @@
   .eq-chip .t{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#888;margin-top:5px;}
   .eq-chip.alerta .n{color:#F3A128;}
 
+  /* Tallas de jersey (solo copa). Sin colores propios de fondo: así se ve
+     igual en el Admin claro y en el oscuro. */
+  .tallas-total{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-bottom:16px;}
+  .tallas-grupo{border:1px solid rgba(128,128,128,.4);border-radius:10px;padding:12px 14px;}
+  .tallas-grupo h4{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between;}
+  .tallas-celdas{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center;}
+  .tallas-celdas b{display:block;font-size:22px;line-height:1.1;}
+  .tallas-celdas span{font-size:12px;opacity:.75;}
+  .tallas-celdas .cero{opacity:.4;}
+  .talla-equipo{border-top:1px solid rgba(128,128,128,.4);}
+  .talla-equipo summary{cursor:pointer;padding:12px 2px;font-size:14px;line-height:1.5;}
+  .talla-equipo summary small{opacity:.75;font-size:13px;}
+  .talla-jugador{display:grid;grid-template-columns:34px minmax(0,1fr) 150px;gap:10px;align-items:center;padding:7px 2px;font-size:14px;overflow-wrap:anywhere;}
+  .talla-jugador .num{font-weight:800;text-align:center;}
+  .talla-jugador select{margin:0;width:100%;}
+  .talla-falta{color:#C2410C;font-weight:700;}
+  #tallasMsg{font-size:13px;margin:0 0 10px;} #tallasMsg:empty{display:none;}
+
   /* Plantilla de un equipo: ficha por jugador con su foto */
   .roster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;}
   .roster-card{
@@ -2461,6 +2479,14 @@ if(ADMIN_NUEVO){
       <div class="empty-state" style="text-align:left; padding:0 0 12px 0;" id="rosterSub"></div>
       <div class="roster-grid" id="rosterGrid"></div>
     </div>
+
+    <!-- Tallas de jersey (Mauricio, 23 dic 2026): solo La Copa incluye jersey. -->
+    <div class="card" id="tallasCard" style="display:none;">
+      <h2>Tallas de jersey</h2>
+      <p id="tallasMsg" role="status"></p>
+      <div id="tallasTotal"></div>
+      <div id="tallasEquipos"></div>
+    </div>
   </section>
 
   <!-- ============ TAB: INSCRIPCIONES ============ -->
@@ -2582,6 +2608,12 @@ if(ADMIN_NUEVO){
         <div>
           <label for="altaFechaNac">Fecha de nacimiento</label>
           <input id="altaFechaNac" type="date" onchange="altaRevisarMenor()">
+        </div>
+      </div>
+      <div class="grid-2" id="altaTallaCaja" style="display:none;">
+        <div>
+          <label for="altaTalla">Talla de jersey (opcional)</label>
+          <select id="altaTalla"></select>
         </div>
       </div>
 
@@ -4357,6 +4389,9 @@ function mapRolCsv(rows){
    jugador todavía no tiene partidos: así la mesa ya no escribe números, solo
    prende a los que llegaron. La liga no tiene esa columna y queda vacío. */
 let JERSEY_ALTA = {};
+/* La talla, igual que el número: columna "Talla de Jersey" (23 dic 2026). La
+   columna nace con la primera alta que la trae; mientras, todos "sin talla". */
+let TALLA_ALTA = {};
 function claveJersey(equipo, nombre){
   const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   return norm(equipo) + "|" + norm(nombre);
@@ -4366,6 +4401,7 @@ function mapIntegrantesCsv(rows){
   const rosters = {};
   TRAYECTORIAS = {};
   JERSEY_ALTA = {};
+  TALLA_ALTA = {};
   rows.filter(r=>r["Nombre Completo"]).forEach(r=>{
     const equipo = nombreEquipo(r["Equipo"]);
     if(!rosters[equipo]) rosters[equipo] = [];
@@ -4374,6 +4410,12 @@ function mapIntegrantesCsv(rows){
     // Tal cual lo escribió ("00" no es "0"); el apóstrofo es el que pone el Sheet para guardarlo como texto.
     const num = String(r["Número de Jersey"] == null ? "" : r["Número de Jersey"]).replace(/^'/, "").trim();
     if(num) JERSEY_ALTA[claveJersey(equipo, nom)] = num;
+    const talla = String(r["Talla de Jersey"] || "").trim();
+    const k = claveJersey(equipo, nom), repetido = rosters[equipo].indexOf(nom) < rosters[equipo].length - 1;
+    /* Dos con el mismo nombre corto en un equipo y tallas distintas: la segunda
+       tapaba a la primera y el pedido salía mal sin avisar. Se manda a revisar. */
+    if(repetido && (TALLA_ALTA[k] || "") !== talla) TALLA_ALTA[k] = "dos con ese nombre";
+    else if(talla) TALLA_ALTA[k] = talla;
     if(Array.isArray(r["Trayectoria"]) && r["Trayectoria"].length) TRAYECTORIAS[equipo + "|" + nom] = r["Trayectoria"];
   });
   return rosters;
@@ -4430,7 +4472,14 @@ let TRAYECTORIAS = {};
 /* El cambio de equipo que pide el jugador por WhatsApp. Aquí y no en
    admin_nuevo.js: lo que escribe al servidor vive en este archivo. */
 function moverJugadorDeEquipo(de, nombre, a){
-  return postAppsScript({ action: "cambiarJugadorDeEquipo", clave: CONFIG.adminPassword, equipo: de, nombre, equipoNuevo: a });
+  return postAppsScript({ action: "cambiarJugadorDeEquipo", clave: CONFIG.adminPassword, equipo: de, nombre, equipoNuevo: a }).then(r => {
+    // El número y la talla se van con él: si no, salía "sin talla" en el equipo nuevo hasta recargar.
+    [JERSEY_ALTA, TALLA_ALTA].forEach(m => {
+      const k = claveJersey(de, nombre);
+      if(m[k]){ m[claveJersey(a, nombre)] = m[k]; delete m[k]; }
+    });
+    return r;
+  });
 }
 /* Qué cosas no se pudieron cargar en el último intento (para avisar). */
 let ERRORES_CARGA = [];
@@ -10475,6 +10524,11 @@ function renderAltas(){
   cat.innerHTML = '<option value="">— Escoge —</option>' +
     ALTA_CATEGORIAS.map(c => `<option${c === antes ? " selected" : ""}>${c}</option>`).join("");
   altaActualizarEquipos();
+  const talla = document.getElementById("altaTalla");
+  if(hayTallas() && !talla.options.length){
+    talla.innerHTML = '<option value="">Sin talla</option>' + opcionesTalla("");
+    document.getElementById("altaTallaCaja").style.display = "";
+  }
 }
 
 /* Los equipos de esa categoría, por orden alfabético. */
@@ -10608,8 +10662,9 @@ async function altaDarDeAlta(){
   btn.disabled = true; btn.textContent = "Dando de alta…";
   altaAviso("Guardando…");
   try{
+    const conTalla = hayTallas() ? { tallaJersey: v("altaTalla") } : {};   // la liga no lleva talla
     const r = await postAppsScript({
-      action: "altaJugadorStaff", clave: CONFIG.adminPassword,
+      action: "altaJugadorStaff", clave: CONFIG.adminPassword, ...conTalla,
       equipo, nombre, apellido, correo, foto: ALTA_FOTO, fechaNacimiento,
       tutorNombre: menor ? tutorNombre : "", ineFrente: menor ? ALTA_INE.frente : "",
       ineReverso: menor ? ALTA_INE.reverso : "", cartaResponsivaAceptada: menor
@@ -10618,6 +10673,7 @@ async function altaDarDeAlta(){
       ? `${nombre} ${apellido} ya estaba dado de alta en ${r.equipo}.`
       : `Listo: ${nombre} ${apellido} quedó dado de alta en ${r.equipo}. Ya sale en su roster.`, true);
     ["altaNombre", "altaApellido", "altaCorreo", "altaFechaNac", "altaTutor"].forEach(id => { document.getElementById(id).value = ""; });
+    if(hayTallas()) document.getElementById("altaTalla").value = "";
     document.getElementById("altaCarta").checked = false;
     ALTA_INE = { frente: "", reverso: "" };
     ["altaIneFrentePrev", "altaIneReversoPrev"].forEach(id => { document.getElementById(id).textContent = "Sin foto"; });
@@ -12364,8 +12420,121 @@ function seleccionarCategoriaEquipos(cat){
   renderEquiposPorCategoria();
 }
 
+/* ============================================================
+   TALLAS DE JERSEY (Mauricio, 23 dic 2026) — solo La Copa
+
+   Para pedir los jerseys al proveedor: cuántos de cada talla por equipo y en
+   total, y corregir la de quien se equivocó. Niño y Adulto van separados
+   porque se piden distinto. El total es SIEMPRE de todos los equipos, aunque
+   arriba haya una categoría escogida: es el pedido.
+
+   Las tallas, escritas igual que en COPA_TALLAS_ (Apps Script) y en
+   talla.js (página). Si cambia el tallero, se cambian en los tres.
+   ============================================================ */
+const TALLAS_JERSEY = {
+  "Niño":   ["8", "10", "12", "14", "16"],
+  "Adulto": ["CH", "M", "L", "XL", "2XL"]
+};
+function hayTallas(){ return LIGA_ACTUAL === "prepas"; }
+function tallaDe(equipo, nombre){ return TALLA_ALTA[claveJersey(equipo, nombre)] || ""; }
+/* La XL de adulto es la "EX" del proveedor: se dice para no pedirla mal. */
+function tallaCorta(grupo, t){ return grupo === "Adulto" && t === "XL" ? "XL (EX)" : t; }
+function opcionesTalla(actual){
+  return Object.keys(TALLAS_JERSEY).map(g => `<optgroup label="${g}">` + TALLAS_JERSEY[g].map(t =>
+    `<option value="${g} ${t}"${actual === g + " " + t ? " selected" : ""}>${g} ${t}</option>`).join("") + "</optgroup>").join("");
+}
+/* Cuenta una lista de tallas. Lo escrito a mano en el Sheet que no es del
+   tallero ("M" a secas) cuenta como que falta: no se sabe si es de niño. */
+function contarTallas(tallas){
+  const c = { total: tallas.length, faltan: 0, "Niño": {}, "Adulto": {}, suma: { "Niño": 0, "Adulto": 0 } };
+  tallas.forEach(v => {
+    const g = Object.keys(TALLAS_JERSEY).find(x => TALLAS_JERSEY[x].some(t => x + " " + t === v));
+    if(!g){ c.faltan++; return; }
+    const t = v.slice(g.length + 1);
+    c[g][t] = (c[g][t] || 0) + 1;
+    c.suma[g]++;
+  });
+  return c;
+}
+/* "Adulto: 3 CH, 5 M". Las que empiezan con número llevan "de": "1 2XL" se leía mal. */
+function textoTallas(c){
+  return Object.keys(TALLAS_JERSEY).filter(g => c.suma[g]).map(g => g + ": " +
+    TALLAS_JERSEY[g].filter(t => c[g][t]).map(t => c[g][t] + (/^\d/.test(t) ? " de " : " ") + tallaCorta(g, t)).join(", ")).join(" · ");
+}
+/* Los equipos con jugadores, por categoría. Un rechazado no lleva jersey. */
+function equiposConTallas(){
+  const orden = e => { const i = CONFIG.categorias.indexOf(CATEGORIA_POR_EQUIPO[e] || ""); return i < 0 ? 99 : i; };
+  return Object.keys(ROSTERS)
+    .filter(e => ROSTERS[e].length && !INSCRIPCIONES.some(i => i.equipo === e && i.estatus === "Rechazado"))
+    .sort((a, b) => orden(a) - orden(b) || a.localeCompare(b));
+}
+function tallaFaltan(n){ return n ? `<span class="talla-falta">${n} sin talla</span>` : ""; }
+
+function renderTallas(){
+  const card = document.getElementById("tallasCard");
+  if(!card || !hayTallas()) return;
+  card.style.display = "";
+  const equipos = equiposConTallas();
+  const cajaTotal = document.getElementById("tallasTotal"), caja = document.getElementById("tallasEquipos");
+  if(!equipos.length){
+    cajaTotal.innerHTML = "";
+    caja.innerHTML = `<div class="empty-state">${CARGANDO ? "Cargando…" : "Todavía no hay jugadores dados de alta."}</div>`;
+    return;
+  }
+  const total = contarTallas(equipos.flatMap(e => ROSTERS[e].map(j => tallaDe(e, j))));
+  cajaTotal.innerHTML = `<p style="margin:0 0 10px;font-size:14px;"><strong>Pedido de todos los equipos:</strong>
+      ${total.total} jugador${total.total === 1 ? "" : "es"}${total.faltan ? " · " + tallaFaltan(total.faltan) : ""}</p>
+    <div class="tallas-total">` + Object.keys(TALLAS_JERSEY).map(g => `<div class="tallas-grupo">
+      <h4><span>${g}</span><span>${total.suma[g]}</span></h4>
+      <div class="tallas-celdas">${TALLAS_JERSEY[g].map(t =>
+        `<div class="${total[g][t] ? "" : "cero"}"><b>${total[g][t] || 0}</b><span>${tallaCorta(g, t)}</span></div>`).join("")}</div>
+      ${g === "Adulto" ? '<p style="margin:8px 0 0;font-size:12px;opacity:.75;">La XL es la EX del proveedor.</p>' : ""}
+    </div>`).join("") + "</div>";
+
+  // Los que estaban abiertos se quedan abiertos después de corregir una talla.
+  const abiertos = [...caja.querySelectorAll("details[open]")].map(d => d.dataset.equipo);
+  caja.innerHTML = equipos.map(e => {
+    const c = contarTallas(ROSTERS[e].map(j => tallaDe(e, j)));
+    const resumen = [textoTallas(c), tallaFaltan(c.faltan)].filter(Boolean).join(" · ");
+    return `<details class="talla-equipo" data-equipo="${escHtml(e)}"${abiertos.includes(e) ? " open" : ""}>
+      <summary><strong>${escHtml(e)}</strong> <small>${escHtml(CATEGORIA_POR_EQUIPO[e] || "")}</small><br>${resumen}</summary>
+      ${ROSTERS[e].slice().sort((a, b) => a.localeCompare(b)).map(j => filaTalla(e, j)).join("")}
+    </details>`;
+  }).join("");
+}
+function filaTalla(equipo, jugador){
+  const talla = tallaDe(equipo, jugador), num = JERSEY_ALTA[claveJersey(equipo, jugador)] || "";
+  const vale = !contarTallas([talla]).faltan;
+  // Con talla buena no hay opción vacía: el servidor no acepta borrarla, solo cambiarla.
+  const vacia = vale ? "" : `<option value="" selected>${talla ? "Revisar: " + escHtml(talla) : "Sin talla"}</option>`;
+  return `<div class="talla-jugador">
+    <span class="num"${num ? "" : ' title="Sin número"'}>${num ? escHtml(num) : "—"}</span>
+    <span>${escHtml(jugador)}</span>
+    <select class="${vale ? "" : "talla-falta"}" data-equipo="${escHtml(equipo)}" data-jugador="${escHtml(jugador)}"
+      aria-label="Talla de ${escHtml(jugador)}" onchange="cambiarTalla(this)"${TEMPORADA_VISTA ? " disabled" : ""}>${vacia}${opcionesTalla(talla)}</select>
+  </div>`;
+}
+async function cambiarTalla(sel){
+  const equipo = sel.dataset.equipo, nombre = sel.dataset.jugador, talla = sel.value;
+  const antes = tallaDe(equipo, nombre), msg = document.getElementById("tallasMsg");
+  if(!talla || talla === antes) return;
+  sel.disabled = true;
+  msg.className = ""; msg.textContent = `Guardando la talla de ${nombre}…`;
+  try{
+    await postAppsScript({ action: "cambiarTallaJugador", clave: CONFIG.adminPassword, equipo, nombre, talla });
+    TALLA_ALTA[claveJersey(equipo, nombre)] = talla;
+    msg.textContent = `Guardado: ${nombre} (${equipo}) ${antes ? "pasó de " + antes + " a " : "es "}${talla}.`;
+  }catch(e){
+    msg.className = "talla-falta";
+    msg.textContent = `No se cambió la talla de ${nombre}: ${e.message}`;
+    alert(msg.textContent);   // el aviso está arriba de la lista y en el celular puede no verse
+  }
+  renderTallas();   // si falló, la lista regresa a la talla que sí está guardada
+}
+
 function renderEquiposPorCategoria(){
   renderBotonesCategoriaEquipos();
+  renderTallas();
   const cat = CATEGORIA_EQUIPOS;
   const tabla = document.getElementById("equiposTable");
   const resumen = document.getElementById("equiposResumen");
