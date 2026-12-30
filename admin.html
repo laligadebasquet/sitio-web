@@ -2689,6 +2689,19 @@ if(ADMIN_NUEVO){
       </div>
     </div>
 
+    <!-- Agentes libres (Mauricio, 29 dic 2026): los que se registran en la
+         portada, para pasarle el contacto al equipo que busque jugador. -->
+    <div class="card" id="agentesCard" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2 style="margin:0;" id="agentesTitulo">Agentes libres</h2>
+        <button class="save-btn" id="agentesBtn" style="width:auto;margin:0;" onclick="abrirAgentesLibres()">Ver agentes</button>
+      </div>
+      <div id="agentesCuerpo" style="display:none;margin-top:14px;">
+        <select id="agentesCat" onchange="renderAgentesLibres()" style="margin-bottom:12px;"></select>
+        <div class="table-scroll" style="overflow-x:auto;"><table class="cruces-table" id="agentesTabla"></table></div>
+      </div>
+    </div>
+
     <!-- El candado de la temporada: mientras esté cerrado, el formulario
          público no acepta equipos nuevos. -->
     <div class="card" id="candadoCard">
@@ -12180,9 +12193,73 @@ async function copiarLinkReins(btn, llave){
   catch(e){ prompt("Copia el link:", link); }
 }
 
+/* ---------- Agentes libres (29 dic 2026) ----------
+   Se piden al abrir, como los links de reinscripción. */
+let AGENTES = null;
+async function abrirAgentesLibres(){
+  const cuerpo = document.getElementById("agentesCuerpo");
+  const btn = document.getElementById("agentesBtn");
+  if(cuerpo.style.display !== "none"){ cuerpo.style.display = "none"; btn.textContent = "Ver agentes"; return; }
+  cuerpo.style.display = ""; btn.textContent = "Cerrar";
+  const cat = document.getElementById("agentesCat");
+  if(!cat.options.length) cat.innerHTML = ["Todas las categorías", "Varonil A", "Varonil B", "Femenil A", "Femenil B"]
+    .map((c, i) => `<option value="${i ? c : ""}">${c}</option>`).join("");
+  const tabla = document.getElementById("agentesTabla");
+  if(AGENTES) renderAgentesLibres(); else tabla.innerHTML = FILA_CARGANDO;
+  try{
+    const r = await postAppsScript({ action: "leerAgentesLibres", clave: CONFIG.adminPassword });
+    if(!r.agentes) throw new Error("falta la versión nueva del Apps Script.");
+    AGENTES = r.agentes;
+    renderAgentesLibres();
+  }catch(err){
+    if(!AGENTES) tabla.innerHTML = `<tr><td class="empty-state">No se pudo traer la lista: ${escHtml(err.message)}</td></tr>`;
+  }
+}
+function renderAgentesLibres(){
+  if(!AGENTES) return;
+  const cat = document.getElementById("agentesCat").value;
+  const libres = AGENTES.filter(a => a.disponible).length;
+  document.getElementById("agentesTitulo").textContent = `Agentes libres (${libres} disponible${libres === 1 ? "" : "s"})`;
+  // Los que ya tienen equipo se van al final; no se borran.
+  const lista = AGENTES.filter(a => !cat || a.categoria === cat).sort((a, b) => b.disponible - a.disponible);
+  const tabla = document.getElementById("agentesTabla");
+  if(!lista.length){ tabla.innerHTML = `<tr><td class="empty-state">Todavía no hay agentes libres${cat ? " en " + escHtml(cat) : ""}.</td></tr>`; return; }
+  tabla.innerHTML = `<tr><th>Foto</th><th>Nombre</th><th>Categoría</th><th>Posición</th><th>Contacto</th><th>Acción</th></tr>` +
+    lista.map(a => {
+      const i = AGENTES.indexOf(a), cel = String(a.celular).replace(/\D/g, "");
+      return `<tr${a.disponible ? "" : ' style="opacity:.5;"'}>
+        <td><a href="${escHtml(a.foto)}" target="_blank" rel="noopener"><img src="${escHtml(a.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:56px;height:70px;object-fit:cover;object-position:center top;border-radius:6px;display:block;"></a></td>
+        <td><strong>${escHtml(a.nombre)}</strong><br><small>${escHtml(a.edad)} años · ${escHtml(String(a.fecha).slice(0, 10))}</small>${a.tutor ? `<br><small>Menor · autoriza ${escHtml(a.tutor)}</small>` : ""}</td>
+        <td>${escHtml(a.categoria)}</td><td>${escHtml(a.posicion)}</td>
+        <td><a href="https://wa.me/52${escHtml(cel)}" target="_blank" rel="noopener">${escHtml(cel)}</a><br>${escHtml(a.correo)}</td>
+        <td style="white-space:nowrap;"><button class="mini-btn" onclick="copiarAgenteLibre(this, ${i})">Copiar datos</button>
+          <button class="mini-btn" onclick="estatusAgenteLibre(this, ${i})">${a.disponible ? "Ya tiene equipo" : "Disponible"}</button></td>
+      </tr>`;
+    }).join("");
+}
+// El texto para pegarle por WhatsApp al equipo que busca jugador.
+function textoAgenteLibre(a){
+  return [`*${a.nombre}*`, `${a.categoria} · Posición ${a.posicion} · ${a.edad} años`, `Celular: ${a.celular}` + (a.tutor ? ` (${a.tutor}, tutor)` : ""),
+    `Correo: ${a.correo}`].concat(/^https:/.test(a.foto) ? [`Foto: ${a.foto}`] : []).join("\n");
+}
+async function copiarAgenteLibre(btn, i){
+  const t = textoAgenteLibre(AGENTES[i]);
+  try{ await navigator.clipboard.writeText(t); btn.textContent = "Copiado"; setTimeout(() => { btn.textContent = "Copiar datos"; }, 1500); }
+  catch(e){ prompt("Copia los datos:", t); }
+}
+async function estatusAgenteLibre(btn, i){
+  btn.disabled = true;
+  try{
+    const r = await postAppsScript({ action: "estatusAgenteLibre", clave: CONFIG.adminPassword, correo: AGENTES[i].correo, disponible: !AGENTES[i].disponible });
+    AGENTES = r.agentes;
+    renderAgentesLibres();
+  }catch(err){ btn.disabled = false; alert("No se guardó: " + err.message); }
+}
+
 function renderInscripciones(){
   // Solo Mauricio y solo en el Gante: la Copa no tiene esta acción todavía.
   document.getElementById("linksReinsCard").style.display = !STAFF && LIGA_ACTUAL === "gante" ? "" : "none";
+  document.getElementById("agentesCard").style.display = !STAFF && LIGA_ACTUAL === "gante" ? "" : "none";
   if(TORNEO_3X3_EN_ADMIN) document.getElementById("t3AdminCard").style.display = "";
   if(TORNEO_3X3_EN_ADMIN && !T3A_PEDIDO) cargar3x3Admin(false);
   const tabla = document.getElementById("inscripcionesTable");

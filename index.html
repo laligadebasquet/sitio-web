@@ -715,6 +715,17 @@
   .prox-btn{margin-top:28px;background:#f0338c;color:#fff;font-weight:900;font-size:clamp(17px,4.6vw,22px);letter-spacing:.02em;
     text-decoration:none;padding:17px 30px;border-radius:12px;}
   .prox-btn[hidden]{display:none;}
+  /* Agentes libres (Mauricio, 29 dic 2026): en contorno, para que el rosa de
+     las inscripciones siga siendo el botón principal. */
+  .prox-agentes{margin-top:14px;border:2px solid #fff;color:#fff;text-decoration:none;border-radius:12px;padding:12px 26px;
+    font-weight:900;font-size:clamp(15px,4vw,18px);letter-spacing:.02em;line-height:1.2;}
+  .prox-agentes small{display:block;font-weight:500;font-size:12px;letter-spacing:0;margin-top:3px;opacity:.85;}
+  .ag-inicio{display:block;width:fit-content;margin:28px auto 0;border:2px solid var(--navy);color:var(--navy);text-decoration:none;
+    text-align:center;border-radius:12px;padding:12px 26px;font-weight:900;font-size:16px;line-height:1.2;}
+  .ag-inicio small{display:block;font-weight:500;font-size:12px;margin-top:3px;}
+  #view-agentes .insc-foto-preview img{object-position:center top;}
+  .ag-volver{display:block;text-align:center;margin-top:20px;color:inherit;font-size:14px;}
+  body.solo-form .ag-volver{color:#fff;}
   .prox-pie{margin-top:34px;font-size:13px;opacity:.75;line-height:1.7;}
   .prox-pie a{color:#fff;font-weight:700;text-decoration:none;border-bottom:1px solid #F37228;}
   .prox-powered{display:inline-flex;align-items:center;gap:8px;margin-top:22px;font-size:11px;color:#fff;opacity:.6;text-decoration:none;}
@@ -3028,6 +3039,8 @@
     </div>
     -->
 
+    <a class="ag-inicio" href="?view=agentes">AGENTES LIBRES<small>¿No tienes equipo? Regístrate aquí</small></a>
+
     <div class="contact-wrap">
       <div class="contact-item">
         <span class="contact-label">Contacto</span>
@@ -3081,6 +3094,7 @@
   <section class="view" id="view-contacto"></section>
   <section class="view" id="view-inscripcion"></section>
   <section class="view" id="view-video"></section>
+  <section class="view" id="view-agentes"></section>
 </main>
 
 <!-- Horarios, Premios y Reglas del 3x3 se abren en su propia ventana,
@@ -3137,6 +3151,7 @@
     <!-- Solo con CONFIG.inscripcionEnPortada (30 nov 2026): se prende cuando
          Mauricio termine sus pruebas. -->
     <a class="prox-btn" id="proxInscribe" href="?view=inscripcion" hidden>INSCRIPCIONES ABIERTAS</a>
+    <a class="prox-agentes" href="?view=agentes">AGENTES LIBRES<small>¿No tienes equipo? Regístrate aquí</small></a>
     <div class="prox-pie">Síguenos en <a href="https://www.instagram.com/laligadebasquet/" target="_blank" rel="noopener">@laligadebasquet</a><br>
       ¿Dudas? WhatsApp <a href="https://wa.me/528117817451" target="_blank" rel="noopener">81 1781 7451</a></div>
     <!-- Quien hace la pagina (Mauricio, 22 dic 2026): la portada tapa el pie de
@@ -9819,7 +9834,7 @@ async function reiConfirmar(){
    de temporada (encuesta). Al cerrar la ventana
    de la reinscripción vuelve a salir esta pantalla.
    ============================================================ */
-const PROX_LINKS_LIBRES = ["reinscribir", "equipo", "credencial", "inscripcion", "reglamento", "pagos", "encuesta"];
+const PROX_LINKS_LIBRES = ["reinscribir", "equipo", "credencial", "inscripcion", "reglamento", "pagos", "encuesta", "agentes"];
 /* Sin cuenta regresiva: Mauricio la quitó el 25 nov 2026; solo la fecha. */
 function mostrarProximamente(){
   if(!CONFIG.proximamente) return;
@@ -9836,12 +9851,183 @@ function mostrarProximamente(){
 function aplicarProximamente(){
   if(!CONFIG.proximamente) return;
   const view = new URLSearchParams(location.search).get("view");
-  if(view === "inscripcion" || view === "reglamento"){
+  if(view === "inscripcion" || view === "reglamento" || view === "agentes"){
     document.body.classList.add("solo-form");
     if(view === "reglamento") document.body.classList.add("solo-regl");
   }
   if(PROX_LINKS_LIBRES.indexOf(view) !== -1) return;
   mostrarProximamente();
+}
+
+/* ============================================================
+   AGENTES LIBRES (Mauricio, 29 dic 2026)
+
+   Mucha gente le escribe que no tiene equipo. Aquí deja sus datos y la
+   liga se los pasa al equipo que ande buscando jugador. La lista NO se
+   publica: trae celular y correo, así que solo se ve en el Admin.
+   ============================================================ */
+const AG_POSICIONES = ["1", "2", "3", "4", "5"];
+let AG_FOTO = "";
+
+function abrirAgentes(){
+  document.querySelectorAll("nav.tabs button[data-view]").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll("section.view").forEach(s => s.classList.remove("active"));
+  document.getElementById("view-agentes").classList.add("active");
+  AG_FOTO = "";
+  const opciones = lista => '<option value="">Escoge una</option>' + lista.map(x => `<option value="${x}">${x}</option>`).join("");
+  document.getElementById("view-agentes").innerHTML = `
+    <div class="section-heading">Agentes libres<span class="line"></span></div>
+    <div class="insc-form">
+      <p class="insc-intro">¿No tienes equipo? Déjanos tus datos y, si un equipo necesita jugador, te contactan.</p>
+      <div class="insc-fila">
+        <div class="insc-campo">
+          <label for="agNombre">Nombre <span class="req">*</span></label>
+          <input type="text" id="agNombre" maxlength="40" placeholder="Ej. Pedro" autocomplete="given-name">
+        </div>
+        <div class="insc-campo">
+          <label for="agApellido">Apellido <span class="req">*</span></label>
+          <input type="text" id="agApellido" maxlength="40" placeholder="Ej. Fox" autocomplete="family-name">
+        </div>
+      </div>
+      <div class="insc-campo">
+        <label for="agFechaNac">Fecha de nacimiento <span class="req">*</span></label>
+        <input type="date" id="agFechaNac" autocomplete="bday" onchange="agMenor()">
+      </div>
+      <div class="insc-campo" id="agTutorCampo" style="display:none;">
+        <label for="agTutor">Nombre del padre, madre o tutor que autoriza <span class="req">*</span></label>
+        <input type="text" id="agTutor" maxlength="80" placeholder="Nombre completo" autocomplete="off">
+        <div class="ayuda">Como eres menor de edad, pon abajo el correo y el celular de tu papá, mamá o tutor.</div>
+      </div>
+      <div class="insc-campo">
+        <label for="agCorreo">Correo electrónico <span class="req">*</span></label>
+        <input type="email" id="agCorreo" maxlength="80" placeholder="correo@ejemplo.com" autocomplete="email">
+      </div>
+      <div class="insc-campo">
+        <label for="agCelular">Celular (WhatsApp) <span class="req">*</span></label>
+        <input type="tel" id="agCelular" maxlength="20" placeholder="81 1234 5678" autocomplete="tel">
+      </div>
+      <div class="insc-fila">
+        <div class="insc-campo">
+          <label for="agCategoria">Categoría <span class="req">*</span></label>
+          <select id="agCategoria">${opciones(CONFIG.categorias)}</select>
+        </div>
+        <div class="insc-campo">
+          <label for="agPosicion">Posición <span class="req">*</span></label>
+          <select id="agPosicion">${opciones(AG_POSICIONES)}</select>
+        </div>
+      </div>
+      <div class="insc-campo">
+        <label>Tu foto <span class="req">*</span></label>
+        <div class="insc-foto-zona">
+          <div class="insc-foto-preview" id="agFotoPreview">📷</div>
+          <div class="insc-foto-botones">
+            <button type="button" class="insc-foto-btn" onclick="document.getElementById('agFotoCamara').click()">🤳 Tomar selfie</button>
+            <button type="button" class="insc-foto-btn" onclick="document.getElementById('agFotoArchivo').click()">🖼️ Subir foto</button>
+          </div>
+        </div>
+        <input type="file" id="agFotoCamara" accept="image/*" capture="user" style="display:none" onchange="agFoto(this)">
+        <input type="file" id="agFotoArchivo" accept="image/*" style="display:none" onchange="agFoto(this)">
+        <div class="ayuda">De frente, sin gorra, sin lentes, que se vea bien tu cara.</div>
+      </div>
+      <div class="insc-aviso">
+        <p class="insc-aviso-titulo">Aviso de privacidad y uso de imagen</p>
+        <p class="insc-aviso-texto">
+          Tu nombre, edad, foto, categoría, posición, celular y correo <strong>se comparten con los
+          equipos de la liga que busquen jugador</strong>, para que te contacten. Tu celular y tu correo
+          no se publican. Además, tu nombre, fotografías y videos tomados durante los partidos y eventos
+          de La Liga de Basquet · Gante San Pedro <strong>se difundirán en la página de internet y redes
+          sociales de la liga</strong> (Instagram, YouTube, Facebook, TikTok, etc.).
+        </p>
+        <label class="insc-aviso-check">
+          <input type="checkbox" id="agAviso">
+          <span>He leído el aviso y autorizo que compartan mis datos con los equipos, y el uso y difusión en redes sociales de mi nombre, fotografías y videos para los fines de la liga. <span class="req">*</span></span>
+        </label>
+      </div>
+      <button class="insc-btn" id="agBtn" onclick="enviarAgenteLibre()">Registrarme</button>
+      <div class="insc-msg" id="agMsg"></div>
+    </div>
+    <a class="ag-volver" href="?">Volver al inicio</a>`;
+}
+
+function agEsMenor(){
+  const e = calcularEdad(document.getElementById("agFechaNac").value);
+  return e !== null && e < 18;
+}
+function agMenor(){ document.getElementById("agTutorCampo").style.display = agEsMenor() ? "" : "none"; }
+
+/* La foto va completa, sin recortar: el recorte al centro del alta le corta
+   la cabeza a las fotos verticales (queja de Mauricio, dic 2026). Se achica
+   hasta caber en una celda, por si Drive falla al guardarla. */
+function agFoto(input){
+  const archivo = input.files && input.files[0];
+  input.value = "";
+  if(!archivo) return;
+  const falla = () => mostrarMsgInsc("agMsg", "err", "No se pudo leer la imagen. Intenta con otra.");
+  const lector = new FileReader();
+  lector.onerror = falla;
+  lector.onload = () => {
+    const img = new Image();
+    img.onerror = falla;
+    img.onload = () => {
+      let lado = 640, uri = "";
+      do{
+        const k = Math.min(1, lado / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        for(let q = 0.8; q > 0.45; q -= 0.1){ uri = c.toDataURL("image/jpeg", q); if(uri.length <= 45000) break; }
+        lado -= 100;
+      }while(uri.length > 45000 && lado >= 240);
+      AG_FOTO = uri;
+      const prev = document.getElementById("agFotoPreview");
+      prev.innerHTML = '<img src="' + uri + '" alt="Tu foto">';
+      prev.classList.add("lista");
+      document.getElementById("agMsg").className = "insc-msg";
+    };
+    img.src = lector.result;
+  };
+  lector.readAsDataURL(archivo);
+}
+
+async function enviarAgenteLibre(){
+  const val = id => document.getElementById(id).value.trim();
+  const err = t => mostrarMsgInsc("agMsg", "err", t);
+  const pila = val("agNombre"), apellido = val("agApellido"), nombre = (pila + " " + apellido).replace(/\s+/g, " "), fechaNacimiento = val("agFechaNac"), tutor = val("agTutor");
+  const categoria = val("agCategoria"), posicion = val("agPosicion");
+  const celular = celular10(val("agCelular"));
+  let correo = val("agCorreo");
+  const edad = calcularEdad(fechaNacimiento);
+  if(!pila) return err("Falta tu nombre.");
+  if(!apellido) return err("Falta tu apellido.");
+  if(edad === null || edad < 0 || edad > 90) return err("Revisa tu fecha de nacimiento.");
+  // El reglamento (5.1) admite desde los 15 años.
+  if(edad < 15) return err("Para jugar en la liga necesitas tener 15 años cumplidos.");
+  if(edad < 18 && !tutor) return err("Falta el nombre del padre, madre o tutor que autoriza.");
+  if(!correoTieneFormatoValido(correo)) return err("Ese correo no parece válido. Revísalo bien.");
+  const sug = sugerenciaDeCorreo(correo);
+  if(sug && confirm("¿Tu correo es " + sug + "?\n\nEscribiste: " + correo + "\n\nAceptar = usar " + sug + "\nCancelar = dejarlo como lo escribiste")) correo = sug;
+  if(!celular) return err("Escribe tu celular a 10 dígitos.");
+  if(!categoria) return err("Escoge la categoría.");
+  if(!posicion) return err("Escoge tu posición.");
+  if(!AG_FOTO) return err("Falta tu foto: toma una selfie o sube una.");
+  if(!document.getElementById("agAviso").checked) return err("Para registrarte necesitas aceptar el aviso de privacidad y uso de imagen.");
+
+  const btn = document.getElementById("agBtn");
+  btn.disabled = true; btn.textContent = "Enviando...";
+  mostrarMsgInsc("agMsg", "info", "Enviando tus datos...");
+  try{
+    await enviarAlSheet({ action: "altaAgenteLibre", nombre, fechaNacimiento, tutor: edad < 18 ? tutor : "",
+      categoria, posicion, celular, correo, foto: AG_FOTO, aviso: true });
+    document.querySelector("#view-agentes .insc-form").innerHTML = `
+      <div class="enc-gracias"><b class="enc-gracias-titulo">¡Listo! 🏀</b>
+        <p class="rei-nota">Ya estás en la lista de agentes libres. Si un equipo necesita jugador, te contactan por WhatsApp o correo.</p></div>`;
+    window.scrollTo(0, 0);
+  }catch(e){
+    /* El aviso genérico de conexión habla de revisar el correo y aquí no se
+       manda ninguno. Repetir no duplica: el mismo correo se actualiza. */
+    err(e.respuestaIlegible ? "Se perdió la conexión. Vuelve a tocar el botón; no te registras dos veces." : e.message);
+    btn.disabled = false; btn.textContent = "Registrarme";
+  }
 }
 
 function aplicarDeepLink(){
@@ -9873,6 +10059,11 @@ function aplicarDeepLink(){
   }
   if(view === "equipo"){
     abrirEquipoReinscripcion(params.get("codigo") || "");
+    return;
+  }
+  // ?view=agentes — el botón AGENTES LIBRES de la portada.
+  if(view === "agentes"){
+    abrirAgentes();
     return;
   }
   // ?view=encuesta — el link del mensaje de fin de temporada.
